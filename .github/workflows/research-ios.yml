@@ -7,7 +7,20 @@ on:
 permissions:
   contents: read
 jobs:
+  native-fixtures:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Rebuild native Blood fixture and verify exact client bytes
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libjansson-dev
+          bash scripts/native-room-e2e.sh
   package:
+    needs: native-fixtures
     runs-on: macos-26
     timeout-minutes: 35
     steps:
@@ -47,6 +60,7 @@ jobs:
           xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
 
   device-build:
+    needs: native-fixtures
     runs-on: macos-26
     timeout-minutes: 20
     steps:

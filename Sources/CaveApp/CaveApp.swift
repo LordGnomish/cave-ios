@@ -7,7 +7,7 @@ struct CaveApp: App {
 }
 
 private struct FixtureBrowser: View {
-    private static let names = ["Measured","Measured zero","Estimated","Missing","Unsupported","Contradictory","Expired"]
+    private static let names = ["Measured","Measured zero","Estimated","Missing","Unsupported","Contradictory","Expired","Hue On","Hue Off","Hue unknown"]
     @State private var selection = 0
     private let models: [RoomModeState] = Self.loadModels()
     private let twin: TwinModel? = Self.loadTwin()

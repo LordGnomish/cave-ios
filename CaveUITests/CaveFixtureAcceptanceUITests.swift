@@ -10,7 +10,10 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
             ("Missing", "Missing. Not reported", false),
             ("Unsupported", "Unsupported. Not supported", false),
             ("Contradictory", "Conflicting readings. Value withheld", false),
-            ("Expired", "Missing. Not reported", true)
+            ("Expired", "Missing. Not reported", true),
+            ("Hue On", "Measured. On", false),
+            ("Hue Off", "Measured. Off", false),
+            ("Hue unknown", "Missing. Not reported", false)
         ]
         let app = XCUIApplication(bundleIdentifier: "cave.fixtures.Cave")
         app.launch()
@@ -21,7 +24,6 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
             XCTFail("Fixture picker missing; snapshot may have been rejected"); return
         }
         let heading = app.staticTexts["Native room fixture"].firstMatch
-        let temperature = app.descendants(matching: .any).matching(NSPredicate(format:"label == %@","Temperature")).firstMatch
         let freshness = app.descendants(matching: .any).matching(NSPredicate(format:"label == %@","Data freshness")).firstMatch
         for (index, scenario) in cases.enumerated() {
             if index != 0 {
@@ -32,11 +34,13 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
                 }
                 option.tap()
             }
-            guard heading.waitForExistence(timeout: 5), temperature.waitForExistence(timeout: 5) else {
+            let name = scenario.0.hasPrefix("Hue ") ? "Light" : "Temperature"
+            let capability = app.descendants(matching:.any).matching(NSPredicate(format:"label == %@",name)).firstMatch
+            guard heading.waitForExistence(timeout: 5), capability.waitForExistence(timeout: 5) else {
                 XCTFail("No validated fixture for \(scenario.0)"); return
             }
             XCTAssertFalse(app.descendants(matching:.any)["fixture-rejected"].exists)
-            assertValue(scenario.1, of:temperature, scenario:scenario.0)
+            assertValue(scenario.1, of:capability, scenario:scenario.0)
             if scenario.2 {
                 guard freshness.waitForExistence(timeout: 5) else { XCTFail("Missing stale-data banner"); return }
                 assertValue("Stale data — values may be out of date.", of:freshness, scenario:scenario.0)
