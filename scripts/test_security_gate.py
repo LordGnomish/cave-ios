@@ -118,11 +118,43 @@ class VersionContractTests(unittest.TestCase):
             subprocess.CompletedProcess([],0,"arm64\n",""),
             subprocess.CompletedProcess([],0,f"{binary}:\n /usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1.0.0)\n","")]):
             g.app_inventory(self.app,self.out,self.links,self.contract)
-        component=json.loads(self.out.read_text())["metadata"]["component"]
+        import uuid
+        d=json.loads(self.out.read_text());self.assertEqual(uuid.UUID(d["serialNumber"]).version,4);self.assertEqual(d["components"],[])
+        component=d["metadata"]["component"]
         self.assertEqual(component["version"],"7.12.34")
         prop={x["name"]:x["value"] for x in component["properties"]}
         self.assertEqual(prop["cave:build-number"],"56")
         self.assertEqual(prop["cave:version-contract-sha256"],g.release_contract(self.contract)["version_contract_sha256"])
+    def empty_dependencies(self):
+        p=self.root/"dependencies.json"
+        p.write_text(json.dumps({"scope":"Swift manifest and committed Xcode project dependency inventory","external_packages":0,"vulnerability_sca":"N/A: no third-party package; SDK/toolchain CVEs not covered","vendor":"Apple platform SDK excluded from external package claim"}))
+        return p
+    def test_attestation_valid_serial_and_exact_fixture_scope(self):
+        import uuid
+        expected=g.release_contract(self.contract)
+        bom=self.root/"bom.json"
+        original=g.fixture_app_document(expected,uuid.uuid4().urn)
+        bom.write_text(json.dumps(original))
+        g.fixture_app_attestation_gate(bom,self.empty_dependencies(),self.contract,self.out)
+        verdict=json.loads(self.out.read_text())
+        self.assertEqual(verdict["predicate_type"],"https://cyclonedx.org/bom")
+        self.assertEqual(verdict["external_packages"],0);self.assertFalse(verdict["attestation_created"])
+        self.assertEqual(uuid.UUID(verdict["serial_number"]).version,4)
+        other=g.fixture_app_document(expected,uuid.uuid4().urn)
+        self.assertNotEqual(original.pop("serialNumber"),other.pop("serialNumber"))
+        self.assertEqual(original,other)
+    def test_attestation_rejects_missing_invalid_or_changed_fixture(self):
+        import uuid
+        expected=g.release_contract(self.contract);bom=self.root/"bom.json";deps=self.empty_dependencies()
+        original=g.fixture_app_document(expected,uuid.uuid4().urn)
+        for key,value in [("serialNumber",None),("serialNumber","urn:uuid:fake"),("specVersion","1.7"),("components",[{"name":"unverified"}]),("metadata",{"component":{"name":"release app"}})]:
+            d=dict(original)
+            if value is None:d.pop(key)
+            else:d[key]=value
+            bom.write_text(json.dumps(d))
+            with self.subTest(key=key,value=value),self.assertRaises(ValueError):g.fixture_app_attestation_gate(bom,deps,self.contract,self.out)
+        bom.write_text(json.dumps(original));d=json.loads(deps.read_text());d["external_packages"]=1;deps.write_text(json.dumps(d))
+        with self.assertRaises(ValueError):g.fixture_app_attestation_gate(bom,deps,self.contract,self.out)
 class UniversalMachOLinksTests(unittest.TestCase):
     # Synthetic otool/lipo output fixtures; no claim of actual Apple tools here.
     binary=Path("/fixture/Cave.app/Cave")

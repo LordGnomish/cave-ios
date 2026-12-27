@@ -1,5 +1,5 @@
 from __future__ import annotations
-import argparse, base64, hashlib, json, pathlib, plistlib, re, subprocess, sys
+import argparse, base64, hashlib, json, pathlib, plistlib, re, subprocess, sys, uuid
 from urllib.parse import urlsplit
 P=pathlib.Path
 def load(path):
@@ -122,9 +122,20 @@ def app_inventory(app,output,links_output,contract_path):
     by_arch=linked_system_libraries(binary)
     save(links_output,{"scope":"main Mach-O dynamic link inventory, every simulator architecture; system frameworks, not external package SCA","architectures":sorted(by_arch),"system_links_by_architecture":by_arch,"system_links":sorted({name for names in by_arch.values() for name in names})})
     # Explicit first-party-only CycloneDX inventory; not an empty scanner verdict.
-    save(output,{"bomFormat":"CycloneDX","specVersion":"1.5","version":1,"metadata":{"component":{"type":"application","name":"Cave fixture","version":expected["marketing_version"],"bom-ref":"cave-ios-fixture","properties":[{"name":"cave:build-number","value":expected["build_number"]},{"name":"cave:version-contract-sha256","value":expected["version_contract_sha256"]}]},"properties":[{"name":"cave:scope","value":"First-party unsigned fixture app; external package inventory empty, Apple system libraries separately recorded; no SDK CVE verdict"}]},"components":[]})
+    save(output,fixture_app_document(expected,uuid.uuid4().urn))
+def fixture_app_document(expected,serial):
+    return {"bomFormat":"CycloneDX","specVersion":"1.5","serialNumber":serial,"version":1,"metadata":{"component":{"type":"application","name":"Cave fixture","version":expected["marketing_version"],"bom-ref":"cave-ios-fixture","properties":[{"name":"cave:build-number","value":expected["build_number"]},{"name":"cave:version-contract-sha256","value":expected["version_contract_sha256"]}]},"properties":[{"name":"cave:scope","value":"First-party unsigned fixture app; external package inventory empty, Apple system libraries separately recorded; no SDK CVE verdict"}]},"components":[]}
+def fixture_app_attestation_gate(sbomfile,dependencies,contract_path,out):
+    expected=release_contract(contract_path)
+    d=load(sbomfile);deps=load(dependencies)
+    serial=d.get("serialNumber")
+    require(isinstance(serial,str) and re.fullmatch(r"urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",serial),"missing/invalid RFC 4122 UUIDv4 fixture SBOM serial")
+    require(d==fixture_app_document(expected,serial),"fixture SBOM differs from exact unsigned app/version scope")
+    require(deps=={"scope":"Swift manifest and committed Xcode project dependency inventory","external_packages":0,"vulnerability_sca":"N/A: no third-party package; SDK/toolchain CVEs not covered","vendor":"Apple platform SDK excluded from external package claim"} and type(deps["external_packages"]) is int,"missing or inconsistent zero-external dependency evidence")
+    require(P(sbomfile).stat().st_size<=16*1024*1024,"SBOM exceeds pinned attestation parser size limit")
+    save(out,{"status":"attestation_input_compatible","predicate_type":"https://cyclonedx.org/bom","spec_version":"1.5","serial_number":serial,"external_packages":0,"scope":"first-party unsigned simulator fixture; Apple system libraries separately recorded; no SDK CVE verdict","attestation_created":False,**expected})
 def main():
-    a=argparse.ArgumentParser();a.add_argument("mode",choices=["license","sarif","inventory","app","build-settings"]);a.add_argument("input");a.add_argument("output");a.add_argument("--dump");a.add_argument("--links");a.add_argument("--version-contract")
+    a=argparse.ArgumentParser();a.add_argument("mode",choices=["license","sarif","inventory","app","build-settings","app-attestation"]);a.add_argument("input");a.add_argument("output");a.add_argument("--dump");a.add_argument("--links");a.add_argument("--version-contract");a.add_argument("--dependencies")
     p=a.parse_args()
     try:
         if p.mode=="license":license_gate(P(p.input),p.output)
@@ -133,6 +144,9 @@ def main():
         elif p.mode=="build-settings":
             require(bool(p.version_contract),"missing owner version contract")
             build_settings_gate(p.input,p.version_contract,p.output)
+        elif p.mode=="app-attestation":
+            require(bool(p.dependencies) and bool(p.version_contract),"missing dependency inventory or owner version contract")
+            fixture_app_attestation_gate(p.input,p.dependencies,p.version_contract,p.output)
         else:
             require(bool(p.links),"missing dynamic library report path")
             require(bool(p.version_contract),"missing owner version contract")
