@@ -46,6 +46,19 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         XCTAssertEqual(app.switches.count, 0)
         XCTAssertEqual(app.textFields.count, 0)
     }
+    func testDigitalTwinSyntheticNavigation() {
+        let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave")
+        app.launch()
+        let link=app.descendants(matching:.any)["open-digital-twin"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:10));link.tap()
+        XCTAssertTrue(app.navigationBars["Digital twin"].waitForExistence(timeout:5))
+        let alpha=app.buttons["twin-room-l1.alpha"].firstMatch
+        XCTAssertTrue(alpha.waitForExistence(timeout:5));alpha.tap()
+        let selected=app.staticTexts["twin-selected-room"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout:5));XCTAssertEqual(selected.label,"Example room Alpha")
+        XCTAssertEqual(app.switches.count,0)
+        XCTAssertEqual(app.textFields.count,0)
+    }
     private func assertValue(_ expected:String, of element:XCUIElement, scenario:String) {
         let predicate = NSPredicate(format:"value == %@", expected)
         let updated = expectation(for:predicate,evaluatedWith:element)
@@ -53,3 +66,4 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         XCTAssertEqual(element.value as? String,expected,"Incorrect accessible value for \(scenario)")
     }
 }
+

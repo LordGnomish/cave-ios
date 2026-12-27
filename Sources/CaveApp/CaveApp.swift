@@ -10,6 +10,11 @@ private struct FixtureBrowser: View {
     private static let names = ["Measured","Measured zero","Estimated","Missing","Unsupported","Contradictory","Expired"]
     @State private var selection = 0
     private let models: [RoomModeState] = Self.loadModels()
+    private let twin: TwinModel? = Self.loadTwin()
+    private static func loadTwin()->TwinModel? {
+        guard let url=Bundle.main.url(forResource:"twin-v1.synthetic",withExtension:"json") else{return nil}
+        return TwinModel.readLocal(url)
+    }
 
     private static func loadModels() -> [RoomModeState] {
         do {
@@ -26,6 +31,7 @@ private struct FixtureBrowser: View {
     var body: some View {
         NavigationStack {
             VStack {
+                if let twin { NavigationLink("Digital twin") { TwinView(example:twin) }.accessibilityIdentifier("open-digital-twin") }
                 Text("Read-only synthetic fixture · no live connection")
                     .font(.footnote).foregroundStyle(.secondary)
                 if models.count == Self.names.count {
@@ -40,3 +46,4 @@ private struct FixtureBrowser: View {
         }
     }
 }
+
