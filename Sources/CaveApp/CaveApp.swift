@@ -46,9 +46,16 @@ private struct FixtureBrowser: View {
                 Text("Read-only synthetic fixture · no live connection")
                     .font(.footnote).foregroundStyle(.secondary)
                 if models.count == Self.names.count {
-                    Picker("Native fixture scenario", selection:$selection) {
-                        ForEach(Self.names.indices,id:\.self) { i in Text(Self.names[i]).tag(i) }
-                    }.pickerStyle(.menu).accessibilityIdentifier("fixture-scenario")
+                    HStack {
+                        Button { if selection > 0 { selection -= 1 } } label: { Image(systemName:"chevron.left").accessibilityLabel("Previous scenario") }
+                            .disabled(selection == 0).accessibilityIdentifier("fixture-previous")
+                        Spacer()
+                        Text(Self.names[selection]).font(.subheadline.weight(.semibold))
+                            .accessibilityIdentifier("fixture-scenario")
+                        Spacer()
+                        Button { if selection < Self.names.count - 1 { selection += 1 } } label: { Image(systemName:"chevron.right").accessibilityLabel("Next scenario") }
+                            .disabled(selection == Self.names.count - 1).accessibilityIdentifier("fixture-next")
+                    }.padding(.horizontal)
                     RoomModeView(model:models[selection])
                 } else {
                     Text("Snapshot rejected. No value displayed.").accessibilityIdentifier("fixture-rejected")

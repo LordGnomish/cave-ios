@@ -27,13 +27,15 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         let freshness = app.descendants(matching:.any)["room-data-freshness"].firstMatch
         for (index, scenario) in cases.enumerated() {
             if index != 0 {
-                picker.tap()
-                let option = app.buttons[scenario.0].firstMatch
-                guard option.waitForExistence(timeout: 20) else {
-                    XCTFail("Missing picker option: \(scenario.0)"); return
+                let next=app.buttons["fixture-next"].firstMatch
+                guard next.waitForExistence(timeout:20), next.isEnabled else {
+                    XCTFail("Cannot advance to fixture: \(scenario.0)"); return
                 }
-                option.tap()
+                next.tap()
             }
+            let scenarioSelected=expectation(for:NSPredicate(format:"label == %@",scenario.0),evaluatedWith:picker)
+            wait(for:[scenarioSelected],timeout:20)
+            XCTAssertEqual(picker.label,scenario.0)
             let id = scenario.0.hasPrefix("Hue ") ? "cap-light" : "cap-temperature"
             let name = scenario.0.hasPrefix("Hue ") ? "Light" : "Temperature"
             let capability = app.descendants(matching:.any)["room-capability-\(id)"].firstMatch
