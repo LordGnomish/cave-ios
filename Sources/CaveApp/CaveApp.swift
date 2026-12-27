@@ -46,15 +46,27 @@ private struct FixtureBrowser: View {
                 Text("Read-only synthetic fixture · no live connection")
                     .font(.footnote).foregroundStyle(.secondary)
                 if models.count == Self.names.count {
-                    HStack {
-                        Button { if selection > 0 { selection -= 1 } } label: { Image(systemName:"chevron.left").accessibilityLabel("Previous scenario") }
-                            .disabled(selection == 0).accessibilityIdentifier("fixture-previous")
-                        Spacer()
+                    VStack(spacing:4) {
                         Text(Self.names[selection]).font(.subheadline.weight(.semibold))
                             .accessibilityIdentifier("fixture-scenario")
-                        Spacer()
-                        Button { if selection < Self.names.count - 1 { selection += 1 } } label: { Image(systemName:"chevron.right").accessibilityLabel("Next scenario") }
-                            .disabled(selection == Self.names.count - 1).accessibilityIdentifier("fixture-next")
+                        ForEach(0..<2,id:\.self) { row in
+                            HStack(spacing:4) {
+                                ForEach(0..<5,id:\.self) { column in
+                                    let index = row * 5 + column
+                                    Button { selection = index } label: {
+                                        Text("\(index + 1)")
+                                            .font(.subheadline.weight(.semibold))
+                                            .frame(minWidth:44,minHeight:44)
+                                            .contentShape(Rectangle())
+                                            .background(selection == index ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:10))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Select \(Self.names[index])")
+                                    .accessibilityAddTraits(selection == index ? .isSelected : [])
+                                    .accessibilityIdentifier("fixture-select-\(index)")
+                                }
+                            }
+                        }
                     }.padding(.horizontal)
                     RoomModeView(model:models[selection])
                 } else {
@@ -310,4 +322,5 @@ private struct CaveSettingsScreen:View{
         }.background(CaveStyle.canvas).foregroundStyle(CaveStyle.ink).toolbar(.hidden,for:.navigationBar)
     }
 }
+
 

@@ -26,13 +26,11 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         let heading = app.staticTexts["Native room fixture"].firstMatch
         let freshness = app.descendants(matching:.any)["room-data-freshness"].firstMatch
         for (index, scenario) in cases.enumerated() {
-            if index != 0 {
-                let next=app.buttons["fixture-next"].firstMatch
-                guard next.waitForExistence(timeout:20), next.isEnabled else {
-                    XCTFail("Cannot advance to fixture: \(scenario.0)"); return
-                }
-                next.tap()
+            let target=app.buttons["fixture-select-\(index)"].firstMatch
+            guard target.waitForExistence(timeout:20),target.isEnabled,target.isHittable else {
+                XCTFail("Cannot select fixture: \(scenario.0)"); return
             }
+            target.tap()
             let scenarioSelected=expectation(for:NSPredicate(format:"label == %@",scenario.0),evaluatedWith:picker)
             wait(for:[scenarioSelected],timeout:20)
             XCTAssertEqual(picker.label,scenario.0)
@@ -157,4 +155,5 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         XCTAssertEqual(element.value as? String,expected,"Incorrect accessible value for \(scenario)")
     }
 }
+
 
