@@ -113,12 +113,49 @@ class VersionContractTests(unittest.TestCase):
         self.plist()
         # Explicitly mocked otool; this tests serialization and gate behavior,
         # not actual Mach-O inspection or Xcode execution.
-        with patch.object(g.subprocess,"run",return_value=subprocess.CompletedProcess([],0,"Cave:\n /usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n","")):
+        binary=self.app/"Cave"
+        with patch.object(g.subprocess,"run",side_effect=[
+            subprocess.CompletedProcess([],0,"arm64\n",""),
+            subprocess.CompletedProcess([],0,f"{binary}:\n /usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1.0.0)\n","")]):
             g.app_inventory(self.app,self.out,self.links,self.contract)
         component=json.loads(self.out.read_text())["metadata"]["component"]
         self.assertEqual(component["version"],"7.12.34")
         prop={x["name"]:x["value"] for x in component["properties"]}
         self.assertEqual(prop["cave:build-number"],"56")
         self.assertEqual(prop["cave:version-contract-sha256"],g.release_contract(self.contract)["version_contract_sha256"])
+class UniversalMachOLinksTests(unittest.TestCase):
+    # Synthetic otool/lipo output fixtures; no claim of actual Apple tools here.
+    binary=Path("/fixture/Cave.app/Cave")
+    def dep(self,path):
+        return "  "+path+" (compatibility version 1.0.0, current version 2.0.0)\n"
+    def result(self,text):return subprocess.CompletedProcess([],0,text,"")
+    def run_mock(self,archs,*outputs):
+        with patch.object(g.subprocess,"run",side_effect=[self.result(archs),*(self.result(o) for o in outputs)]) as call:
+            by_arch=g.linked_system_libraries(self.binary)
+            return by_arch,[x.args[0] for x in call.call_args_list]
+    def test_universal_header_and_all_slices(self):
+        a=f"{self.binary} (architecture arm64):\n"+self.dep("/usr/lib/libSystem.B.dylib")
+        x=f"{self.binary} (architecture x86_64):\n"+self.dep("/System/Library/Frameworks/Foundation.framework/Foundation")
+        rows,args=self.run_mock("x86_64 arm64\n",a,x)
+        self.assertEqual(rows,{"arm64":["/usr/lib/libSystem.B.dylib"],"x86_64":["/System/Library/Frameworks/Foundation.framework/Foundation"]})
+        self.assertEqual(args,[["lipo","-archs",str(self.binary)],["otool","-arch","arm64","-L",str(self.binary)],["otool","-arch","x86_64","-L",str(self.binary)]])
+    def test_single_slice_without_annotation(self):
+        rows,_=self.run_mock("arm64\n",f"{self.binary}:\n"+self.dep("/usr/lib/libSystem.B.dylib"))
+        self.assertEqual(set(rows),{"arm64"})
+    def test_non_system_in_second_slice_rejected(self):
+        with self.assertRaisesRegex(ValueError,"non-system dynamic dependency"):
+            self.run_mock("arm64 x86_64",f"{self.binary}:\n"+self.dep("/usr/lib/libSystem.B.dylib"),f"{self.binary}:\n"+self.dep("@rpath/Plugin.dylib"))
+    def test_self_path_dependency_not_allowed(self):
+        with self.assertRaisesRegex(ValueError,"non-system dynamic dependency"):
+            self.run_mock("arm64",f"{self.binary}:\n"+self.dep(str(self.binary)))
+    def test_wrong_header_or_second_header_rejected(self):
+        for body in [f"{self.binary} (architecture x86_64):\n"+self.dep("/usr/lib/libSystem.B.dylib"),f"{self.binary}:\n"+self.dep("/usr/lib/libSystem.B.dylib")+f"{self.binary} (architecture x86_64):\n"]:
+            with self.subTest(body=body),self.assertRaises(ValueError):self.run_mock("arm64",body)
+    def test_invalid_missing_duplicate_arch_rejected(self):
+        for arch in ["","arm64 arm64","arm64 arm64e","mips"]:
+            with self.subTest(arch=arch),self.assertRaises(ValueError):self.run_mock(arch)
+    def test_malformed_or_empty_dependency_list(self):
+        for body in [f"{self.binary}:\n",f"{self.binary}:\n /usr/lib/libSystem.B.dylib\n",f"{self.binary}:\n"+self.dep("/usr/lib/../local/libevil.dylib")]:
+            with self.subTest(body=body),self.assertRaises(ValueError):self.run_mock("arm64",body)
 if __name__=="__main__":unittest.main()
 

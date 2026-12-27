@@ -94,18 +94,33 @@ def bundle_version(app,contract_path):
     require(info.get("CFBundleShortVersionString")==expected["marketing_version"],"generated CFBundleShortVersionString missing or differs from owner contract")
     require(info.get("CFBundleVersion")==expected["build_number"],"generated CFBundleVersion missing or differs from owner contract")
     return expected
+def linked_system_libraries(binary):
+    # lipo determines every existing slice; never assume the runner host architecture.
+    archs=subprocess.run(["lipo","-archs",str(binary)],check=True,capture_output=True,text=True).stdout.split()
+    require(bool(archs) and len(archs)==len(set(archs)) and set(archs)<= {"arm64","x86_64"},"unknown, duplicate or missing simulator Mach-O architecture")
+    by_arch={}
+    for arch in sorted(archs):
+        lines=subprocess.run(["otool","-arch",arch,"-L",str(binary)],check=True,capture_output=True,text=True).stdout.splitlines()
+        # Single-slice invocation may include its explicit architecture annotation.
+        # Only the exact requested binary header is metadata, never a dependency line.
+        require(len(lines)>1 and lines[0] in {f"{binary}:",f"{binary} (architecture {arch}):"},"missing or unexpected Mach-O architecture header")
+        libs=[]
+        for line in lines[1:]:
+            require(bool(line) and line[0].isspace(),"unexpected non-dependency line in architecture listing")
+            fields=line.strip().split(" (",1)
+            require(len(fields)==2 and fields[1].startswith("compatibility version ") and ", current version " in fields[1] and fields[1].endswith(")"),"malformed dynamic dependency listing")
+            name=fields[0]
+            require((name.startswith("/usr/lib/") or name.startswith("/System/Library/")) and str(pathlib.PurePosixPath(name))==name and ".." not in pathlib.PurePosixPath(name).parts,f"non-system dynamic dependency: {name}")
+            libs.append(name)
+        require(bool(libs),f"no linked library evidence for {arch}")
+        by_arch[arch]=sorted(set(libs))
+    return by_arch
 def app_inventory(app,output,links_output,contract_path):
     binary=app/"Cave"
     require(binary.is_file() and not binary.is_symlink(),"unsigned fixture app executable missing")
     expected=bundle_version(app,contract_path)
-    links=subprocess.run(["otool","-L",str(binary)],check=True,capture_output=True,text=True).stdout.splitlines()[1:]
-    require(bool(links),"no linked library evidence")
-    dylibs=[]
-    for l in links:
-        name=l.strip().split(" (",1)[0]
-        require(name.startswith("/usr/lib/") or name.startswith("/System/Library/"),f"non-system dynamic dependency: {name}")
-        dylibs.append(name)
-    save(links_output,{"scope":"main Mach-O dynamic link inventory; system frameworks, not external package SCA","system_links":sorted(set(dylibs))})
+    by_arch=linked_system_libraries(binary)
+    save(links_output,{"scope":"main Mach-O dynamic link inventory, every simulator architecture; system frameworks, not external package SCA","architectures":sorted(by_arch),"system_links_by_architecture":by_arch,"system_links":sorted({name for names in by_arch.values() for name in names})})
     # Explicit first-party-only CycloneDX inventory; not an empty scanner verdict.
     save(output,{"bomFormat":"CycloneDX","specVersion":"1.5","version":1,"metadata":{"component":{"type":"application","name":"Cave fixture","version":expected["marketing_version"],"bom-ref":"cave-ios-fixture","properties":[{"name":"cave:build-number","value":expected["build_number"]},{"name":"cave:version-contract-sha256","value":expected["version_contract_sha256"]}]},"properties":[{"name":"cave:scope","value":"First-party unsigned fixture app; external package inventory empty, Apple system libraries separately recorded; no SDK CVE verdict"}]},"components":[]})
 def main():
