@@ -13,6 +13,7 @@ public struct RoomModeView: View {
                         .padding().frame(maxWidth:.infinity,alignment:.leading)
                         .background(Color.orange.opacity(0.13),in:RoundedRectangle(cornerRadius:12))
                         .accessibilityLabel("Data freshness").accessibilityValue(banner)
+                        .accessibilityIdentifier("room-data-freshness")
                 }
                 if model.capabilities.isEmpty { Text("No capabilities reported.") }
                 LazyVGrid(columns:columns,spacing:12) {
@@ -26,6 +27,7 @@ public struct RoomModeView: View {
                          .background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:12))
                          .accessibilityElement(children:.ignore)
                          .accessibilityLabel(c.label).accessibilityValue("\(text.status). \(text.value)")
+                         .accessibilityIdentifier("room-capability-\(c.id)")
                     }
                 }
             }.padding()
