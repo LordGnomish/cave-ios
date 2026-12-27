@@ -1,0 +1,26 @@
+name: Cave iOS research
+on:
+  push:
+    branches: ['prototype-*']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Native Swift package tests
+        run: |
+          set -euo pipefail
+          swift --version
+          xcodebuild -version
+          swift test
+      - name: iOS Simulator SDK compile (not execution)
+        run: |
+          set -euo pipefail
+          xcodebuild -scheme CaveUI -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
