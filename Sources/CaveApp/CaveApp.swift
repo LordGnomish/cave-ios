@@ -1,0 +1,42 @@
+import Foundation
+import SwiftUI
+
+@main
+struct CaveApp: App {
+    var body: some Scene { WindowGroup { FixtureBrowser() } }
+}
+
+private struct FixtureBrowser: View {
+    private static let names = ["Measured","Measured zero","Estimated","Missing","Unsupported","Contradictory","Expired"]
+    @State private var selection = 0
+    private let models: [RoomModeState] = Self.loadModels()
+
+    private static func loadModels() -> [RoomModeState] {
+        do {
+            guard let url = Bundle.main.url(forResource: "native-room-client-v1", withExtension: "json"),
+                  let f = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? SnapshotCheck.Obj,
+                  let now = SnapshotCheck.stamp(f["evaluation_now"]),
+                  let cases = f["cases"] as? [SnapshotCheck.Obj], cases.count == names.count else { return [] }
+            let context = SnapshotCheck.Context(siteID:"site-1",roomID:"room-1",mode:"room",now:now,offline:false,prior:nil)
+            let mapped = cases.compactMap { NativeRoomPresentation.model($0, context:context) }
+            guard mapped.count == names.count else { return [] }
+            return mapped
+        } catch { return [] }
+    }
+    var body: some View {
+        NavigationStack {
+            VStack {
+                Text("Read-only synthetic fixture · no live connection")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if models.count == Self.names.count {
+                    Picker("Native fixture scenario", selection:$selection) {
+                        ForEach(Self.names.indices,id:\.self) { i in Text(Self.names[i]).tag(i) }
+                    }.pickerStyle(.menu).accessibilityIdentifier("fixture-scenario")
+                    RoomModeView(model:models[selection])
+                } else {
+                    Text("Snapshot rejected. No value displayed.").accessibilityIdentifier("fixture-rejected")
+                }
+            }.navigationTitle("Cave Fixtures")
+        }
+    }
+}
