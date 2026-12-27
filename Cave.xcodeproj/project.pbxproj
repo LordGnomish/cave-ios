@@ -6,6 +6,9 @@
 	objects = {
 
 /* PBXBuildFile */
+        000000000000000000000082 = {isa = PBXBuildFile; fileRef = 000000000000000000000092; };
+        000000000000000000000081 = {isa = PBXBuildFile; fileRef = 000000000000000000000091; };
+        000000000000000000000080 = {isa = PBXBuildFile; fileRef = 000000000000000000000090; };
 		000000000000000000000001 = {isa = PBXBuildFile; fileRef = 000000000000000000000012; };
 		000000000000000000000002 = {isa = PBXBuildFile; fileRef = 000000000000000000000013; };
 		000000000000000000000003 = {isa = PBXBuildFile; fileRef = 000000000000000000000014; };
@@ -15,7 +18,26 @@
 
 		000000000000000000000007 = {isa = PBXBuildFile; fileRef = 000000000000000000000018; };
 
+        000000000000000000000008 = {isa = PBXBuildFile; fileRef = 00000000000000000000001A; };
+        000000000000000000000009 = {isa = PBXBuildFile; fileRef = 00000000000000000000001B; };
+        00000000000000000000000A = {isa = PBXBuildFile; fileRef = 00000000000000000000001C; };
+        00000000000000000000000B = {isa = PBXBuildFile; fileRef = 00000000000000000000001D; };
+        00000000000000000000000C = {isa = PBXBuildFile; fileRef = 00000000000000000000001E; };
+        00000000000000000000000D = {isa = PBXBuildFile; fileRef = 00000000000000000000001F; };
+        00000000000000000000000E = {isa = PBXBuildFile; fileRef = 000000000000000000000023; };
+        00000000000000000000000F = {isa = PBXBuildFile; fileRef = 000000000000000000000024; };
 /* PBXFileReference */
+        000000000000000000000092 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/LocalLightAdmission.swift; sourceTree = "<group>"; };
+        000000000000000000000091 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/LocalSnapshotOrigin.swift; sourceTree = "<group>"; };
+        000000000000000000000090 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/LocalJSONGuard.swift; sourceTree = "<group>"; };
+        000000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/HemsFixtureView.swift; sourceTree = "<group>"; };
+        000000000000000000000024 = {isa = PBXFileReference; lastKnownFileType = text.json; path = contracts/native-hems-client-v1.json; sourceTree = "<group>"; };
+        00000000000000000000001E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/ChargingFixtureView.swift; sourceTree = "<group>"; };
+        00000000000000000000001F = {isa = PBXFileReference; lastKnownFileType = text.json; path = contracts/native-charging-client-v1.json; sourceTree = "<group>"; };
+        00000000000000000000001A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/TwinModel.swift; sourceTree = "<group>"; };
+        00000000000000000000001B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/TwinView.swift; sourceTree = "<group>"; };
+        00000000000000000000001C = {isa = PBXFileReference; lastKnownFileType = text.json; path = contracts/twin-v1.synthetic.json; sourceTree = "<group>"; };
+        00000000000000000000001D = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000011 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cave.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveApp/CaveApp.swift; sourceTree = "<group>"; };
 		000000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/RoomModePresentation.swift; sourceTree = "<group>"; };
@@ -30,7 +52,7 @@
 /* PBXGroup */
 		000000000000000000000021 = {
 			isa = PBXGroup;
-			children = (000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000018, 000000000000000000000022, );
+			children = (000000000000000000000092, 000000000000000000000091, 000000000000000000000090, 000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000018, 00000000000000000000001A, 00000000000000000000001B, 00000000000000000000001C, 00000000000000000000001D, 00000000000000000000001E, 00000000000000000000001F, 000000000000000000000023, 000000000000000000000024, 000000000000000000000022, );
 			sourceTree = "<group>";
 		};
 		000000000000000000000022 = {isa = PBXGroup; children = (000000000000000000000011, 000000000000000000000019, ); name = Products; sourceTree = "<group>"; };
@@ -84,13 +106,13 @@
 		};
 
 /* PBXResourcesBuildPhase */
-		000000000000000000000042 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000006, ); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000042 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000006, 00000000000000000000000A, 00000000000000000000000B, 00000000000000000000000D, 00000000000000000000000F, ); runOnlyForDeploymentPostprocessing = 0; };
 
 /* PBXSourcesBuildPhase */
 		000000000000000000000041 = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (000000000000000000000001, 000000000000000000000002, 000000000000000000000003, 000000000000000000000004, 000000000000000000000005, );
+			files = (000000000000000000000082, 000000000000000000000081, 000000000000000000000080, 000000000000000000000001, 000000000000000000000002, 000000000000000000000003, 000000000000000000000004, 000000000000000000000005, 000000000000000000000008, 000000000000000000000009, 00000000000000000000000C, 00000000000000000000000E, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 
@@ -103,17 +125,20 @@
 		000000000000000000000052 = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGNING_ALLOWED = NO;
-				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_STYLE = Automatic;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Cave connects to your verified home controller on your local network to display room status.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				CURRENT_PROJECT_VERSION = 3;
 				PRODUCT_BUNDLE_IDENTIFIER = cave.fixtures.Cave;
 				PRODUCT_NAME = Cave;
-				SDKROOT = iphonesimulator;
-				SUPPORTED_PLATFORMS = iphonesimulator;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -125,8 +150,8 @@
 			IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 			PRODUCT_BUNDLE_IDENTIFIER = cave.fixtures.CaveUITests;
 			PRODUCT_NAME = "$(TARGET_NAME)";
-			SDKROOT = iphonesimulator;
-			SUPPORTED_PLATFORMS = iphonesimulator;
+			SDKROOT = iphoneos;
+			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 			SWIFT_VERSION = 5.0;
 			TARGETED_DEVICE_FAMILY = 1;
 			TEST_TARGET_NAME = Cave;
@@ -139,3 +164,5 @@
 	};
 	rootObject = 000000000000000000000031;
 }
+
+

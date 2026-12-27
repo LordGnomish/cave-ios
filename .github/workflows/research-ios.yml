@@ -7,7 +7,21 @@ on:
 permissions:
   contents: read
 jobs:
+  native-fixtures:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Rebuild native Blood fixture and verify exact client bytes
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends libjansson-dev
+          bash scripts/native-room-e2e.sh
+          bash scripts/native-charging-e2e.sh
   package:
+    needs: native-fixtures
     runs-on: macos-26
     timeout-minutes: 35
     steps:
@@ -29,6 +43,10 @@ jobs:
           app="$RUNNER_TEMP/cave-demo/Build/Products/Debug-iphonesimulator/Cave.app"
           test -x "$app/Cave"
           cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
+          cmp contracts/native-charging-client-v1.json "$app/native-charging-client-v1.json"
+          cmp contracts/native-hems-client-v1.json "$app/native-hems-client-v1.json"
+          test -f "$app/Assets.car"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist")" = AppIcon
       - name: Boot iPhone simulator and launch local fixture app
         run: |
           set -euo pipefail
@@ -42,4 +60,29 @@ jobs:
           sleep 5
           xcrun simctl spawn "$udid" launchctl list | grep -F cave.fixtures.Cave
           xcrun simctl terminate "$udid" cave.fixtures.Cave
-          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests/testAllNativeFixtures CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+
+  device-build:
+    needs: native-fixtures
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build unsigned physical iOS candidate (not an installable signed app)
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/cave-device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          app="$RUNNER_TEMP/cave-device/Build/Products/Debug-iphoneos/Cave.app"
+          test -x "$app/Cave"
+          xcrun lipo -archs "$app/Cave" | grep -qw arm64
+          xcrun vtool -show-build "$app/Cave" | tee "$RUNNER_TEMP/cave-device-platform.txt"
+          grep -Eq 'platform[[:space:]]+IOS$' "$RUNNER_TEMP/cave-device-platform.txt"
+          cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
+          cmp contracts/native-charging-client-v1.json "$app/native-charging-client-v1.json"
+          cmp contracts/native-hems-client-v1.json "$app/native-hems-client-v1.json"
+          test -f "$app/Assets.car"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist")" = AppIcon
+          cmp contracts/twin-v1.synthetic.json "$app/twin-v1.synthetic.json"
