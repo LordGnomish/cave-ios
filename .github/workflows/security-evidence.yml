@@ -1,0 +1,180 @@
+name: Cave security evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '15 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cave-security-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  policy-tests:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_security_gate.py' -v
+  secrets:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pinned Gitleaks history and worktree (redacted)
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=ghcr.io/gitleaks/gitleaks@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb
+          docker pull "$image"
+          run_scanner() {
+            docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+              --pids-limit 128 --memory 1g -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+              --tmpfs /tmp:rw,nosuid,nodev,size=128m -v "$GITHUB_WORKSPACE:/repo:ro" -w /repo "$image" "$@"
+          }
+          run_scanner version
+          run_scan() { run_scanner "$@" --redact=100 --no-banner /repo; }
+          set +e
+          run_scan git --log-opts='--all'
+          history=$?
+          run_scan dir
+          worktree=$?
+          set -e
+          printf 'history_exit=%s\nworktree_exit=%s\n' "$history" "$worktree"
+          test "$history" -eq 0 && test "$worktree" -eq 0
+  first-party-license:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -I scripts/security_gate.py license . "$RUNNER_TEMP/first-party-license.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: first-party-license-${{ github.sha }}
+          path: ${{ runner.temp }}/first-party-license.json
+          if-no-files-found: warn
+          retention-days: 7
+  sast:
+    runs-on: macos-26
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify Swift source and platform
+        run: test -n "$(find Sources -type f -name '*.swift' -print -quit)" && xcodebuild -version
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          languages: swift
+          build-mode: manual
+          queries: security-extended
+      - name: Guard dependency scope before Swift extraction build
+        run: |
+          swift package dump-package > "$RUNNER_TEMP/sast-package.json"
+          python3 -I scripts/security_gate.py inventory . "$RUNNER_TEMP/sast-dependencies.json" --dump "$RUNNER_TEMP/sast-package.json"
+      - name: Build unsigned Swift simulator fixture for extraction
+        run: xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/cave-codeql" CODE_SIGNING_ALLOWED=NO build
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          category: /language:swift
+          output: ${{ runner.temp }}/codeql
+      - name: Fail on security findings or missing SARIF
+        run: python3 -I scripts/security_gate.py sarif "$RUNNER_TEMP/codeql" "$RUNNER_TEMP/codeql-verdict.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: codeql-verdict-${{ github.sha }}
+          path: ${{ runner.temp }}/codeql-verdict.json
+          if-no-files-found: warn
+          retention-days: 7
+  build-and-dependency-inventory:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify absence of external Swift dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/cave-evidence"
+          mkdir -p "$evidence"
+          git rev-parse HEAD | tee "$evidence/source.txt"
+          xcodebuild -version | tee "$evidence/xcode.txt"
+          swift --version | tee "$evidence/swift.txt"
+          swift package dump-package > "$evidence/package.json"
+          python3 -I scripts/security_gate.py inventory . "$evidence/dependencies.json" --dump "$evidence/package.json"
+      - name: Build unsigned fixture app and attestable inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/cave-evidence"
+          git ls-files --error-unmatch Config/Version.xcconfig >/dev/null
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/cave-build" CODE_SIGNING_ALLOWED=NO -showBuildSettings -json > "$RUNNER_TEMP/cave-xcode-build-settings.json"
+          python3 -I scripts/security_gate.py build-settings "$RUNNER_TEMP/cave-xcode-build-settings.json" "$evidence/version-settings-verdict.json" --version-contract Config/Version.xcconfig
+          cp Config/Version.xcconfig "$evidence/Version.xcconfig"
+          rm -f "$RUNNER_TEMP/cave-xcode-build-settings.json"
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/cave-build" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/cave-build/Build/Products/Debug-iphonesimulator/Cave.app"
+          test -x "$app/Cave"
+          python3 -I scripts/security_gate.py app "$app" "$evidence/fixture-app.cdx.json" --links "$evidence/system-links.json" --version-contract Config/Version.xcconfig
+          ditto -c -k --keepParent "$app" "$evidence/cave-ios-simulator-fixture.zip"
+          cd "$evidence"
+          shasum -a 256 cave-ios-simulator-fixture.zip fixture-app.cdx.json Version.xcconfig version-settings-verdict.json > artifact.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ios-security-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/cave-evidence/
+          if-no-files-found: error
+          retention-days: 7
+  dast-applicability:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: DAST N/A for standalone unsigned fixture app
+        run: |
+          printf '%s\n' '{"status":"not_applicable","reason":"Standalone SwiftUI client is not an HTTP service; simulator E2E is separate, not DAST. Future backend service requires local synthetic DAST."}' > "$RUNNER_TEMP/dast-applicability.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dast-applicability-${{ github.sha }}
+          path: ${{ runner.temp }}/dast-applicability.json
+          retention-days: 7
+  attest-main-fixture:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [policy-tests, secrets, first-party-license, sast, build-and-dependency-inventory, dast-applicability]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ios-security-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/ios-input
+      - run: cd "$RUNNER_TEMP/ios-input" && sha256sum --check artifact.sha256
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ runner.temp }}/ios-input/cave-ios-simulator-fixture.zip
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: ${{ runner.temp }}/ios-input/cave-ios-simulator-fixture.zip
+          sbom-path: ${{ runner.temp }}/ios-input/fixture-app.cdx.json

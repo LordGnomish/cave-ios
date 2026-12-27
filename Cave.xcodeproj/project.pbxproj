@@ -27,10 +27,12 @@
 		000000000000000000000018 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaveUITests/CaveFixtureAcceptanceUITests.swift; sourceTree = "<group>"; };
 		000000000000000000000019 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaveUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 
+		000000000000000000000020 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Version.xcconfig; sourceTree = "<group>"; };
+
 /* PBXGroup */
 		000000000000000000000021 = {
 			isa = PBXGroup;
-			children = (000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000018, 000000000000000000000022, );
+			children = (000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000018, 000000000000000000000020, 000000000000000000000022, );
 			sourceTree = "<group>";
 		};
 		000000000000000000000022 = {isa = PBXGroup; children = (000000000000000000000011, 000000000000000000000019, ); name = Products; sourceTree = "<group>"; };
@@ -102,6 +104,7 @@
 		000000000000000000000051 = {isa = XCBuildConfiguration; buildSettings = {}; name = Debug; };
 		000000000000000000000052 = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 000000000000000000000020;
 			buildSettings = {
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
