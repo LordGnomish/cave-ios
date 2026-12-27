@@ -42,7 +42,14 @@ private struct FixtureBrowser: View {
                 } else {
                     Text("Snapshot rejected. No value displayed.").accessibilityIdentifier("fixture-rejected")
                 }
-            }.navigationTitle("Cave Fixtures")
+            }.navigationTitle("Cave")
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Image("CaveMark").resizable().scaledToFit().frame(width:32,height:32)
+                            .clipShape(RoundedRectangle(cornerRadius:8))
+                            .accessibilityLabel("Cave logo").accessibilityIdentifier("cave-logo")
+                    }
+                }
         }
     }
 }

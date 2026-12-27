@@ -18,10 +18,12 @@
         000000000000000000000008 = {isa = PBXBuildFile; fileRef = 00000000000000000000001A; };
         000000000000000000000009 = {isa = PBXBuildFile; fileRef = 00000000000000000000001B; };
         00000000000000000000000A = {isa = PBXBuildFile; fileRef = 00000000000000000000001C; };
+        00000000000000000000000B = {isa = PBXBuildFile; fileRef = 00000000000000000000001D; };
 /* PBXFileReference */
         00000000000000000000001A = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/TwinModel.swift; sourceTree = "<group>"; };
         00000000000000000000001B = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/TwinView.swift; sourceTree = "<group>"; };
         00000000000000000000001C = {isa = PBXFileReference; lastKnownFileType = text.json; path = contracts/twin-v1.synthetic.json; sourceTree = "<group>"; };
+        00000000000000000000001D = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000011 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cave.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveApp/CaveApp.swift; sourceTree = "<group>"; };
 		000000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/RoomModePresentation.swift; sourceTree = "<group>"; };
@@ -36,7 +38,7 @@
 /* PBXGroup */
 		000000000000000000000021 = {
 			isa = PBXGroup;
-			children = (000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000018, 00000000000000000000001A, 00000000000000000000001B, 00000000000000000000001C, 000000000000000000000022, );
+			children = (000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000018, 00000000000000000000001A, 00000000000000000000001B, 00000000000000000000001C, 00000000000000000000001D, 000000000000000000000022, );
 			sourceTree = "<group>";
 		};
 		000000000000000000000022 = {isa = PBXGroup; children = (000000000000000000000011, 000000000000000000000019, ); name = Products; sourceTree = "<group>"; };
@@ -90,7 +92,7 @@
 		};
 
 /* PBXResourcesBuildPhase */
-		000000000000000000000042 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000006, 00000000000000000000000A, ); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000042 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000006, 00000000000000000000000A, 00000000000000000000000B, ); runOnlyForDeploymentPostprocessing = 0; };
 
 /* PBXSourcesBuildPhase */
 		000000000000000000000041 = {
@@ -110,6 +112,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

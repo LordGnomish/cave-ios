@@ -14,7 +14,8 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         ]
         let app = XCUIApplication(bundleIdentifier: "cave.fixtures.Cave")
         app.launch()
-        XCTAssertTrue(app.navigationBars["Cave Fixtures"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Cave"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching:.any)["cave-logo"].firstMatch.waitForExistence(timeout:5))
         let picker = app.descendants(matching: .any)["fixture-scenario"].firstMatch
         guard picker.waitForExistence(timeout: 10) else {
             XCTFail("Fixture picker missing; snapshot may have been rejected"); return
