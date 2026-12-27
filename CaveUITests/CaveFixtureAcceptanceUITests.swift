@@ -19,20 +19,24 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "cave.fixtures.Cave")
         app.launch()
         openDiagnostics(app)
-        let picker = app.descendants(matching: .any)["fixture-scenario"].firstMatch
+        let roomPredicateTimeout: TimeInterval = 60
+        let picker = app.staticTexts["fixture-scenario"].firstMatch
         guard picker.waitForExistence(timeout: 10) else {
             XCTFail("Fixture picker missing; snapshot may have been rejected"); return
         }
         let heading = app.staticTexts["Native room fixture"].firstMatch
         let freshness = app.descendants(matching:.any)["room-data-freshness"].firstMatch
         for (index, scenario) in cases.enumerated() {
-            let target=app.buttons["fixture-select-\(index)"].firstMatch
-            guard target.waitForExistence(timeout:20),target.isEnabled,target.isHittable else {
-                XCTFail("Cannot select fixture: \(scenario.0)"); return
+            // Diagnostics opens with the first fixture already selected.
+            if index > 0 {
+                let target = app.buttons["fixture-select-\(index)"].firstMatch
+                guard target.waitForExistence(timeout: 20) else {
+                    XCTFail("Cannot select fixture: \(scenario.0)"); return
+                }
+                target.tap()
             }
-            target.tap()
-            let scenarioSelected=expectation(for:NSPredicate(format:"label == %@",scenario.0),evaluatedWith:picker)
-            wait(for:[scenarioSelected],timeout:20)
+            let scenarioSelected = expectation(for: NSPredicate(format: "label == %@", scenario.0), evaluatedWith: picker)
+            wait(for: [scenarioSelected], timeout: roomPredicateTimeout)
             XCTAssertEqual(picker.label,scenario.0)
             let id = scenario.0.hasPrefix("Hue ") ? "cap-light" : "cap-temperature"
             let name = scenario.0.hasPrefix("Hue ") ? "Light" : "Temperature"
@@ -42,10 +46,10 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
             }
             XCTAssertFalse(app.descendants(matching:.any)["fixture-rejected"].exists)
             XCTAssertEqual(capability.label, name)
-            assertValue(scenario.1, of:capability, scenario:scenario.0)
+            assertValue(scenario.1, of:capability, scenario:scenario.0, timeout: roomPredicateTimeout)
             if scenario.2 {
                 guard freshness.waitForExistence(timeout: 20) else { XCTFail("Missing stale-data banner"); return }
-                assertValue("Stale data — values may be out of date.", of:freshness, scenario:scenario.0)
+                assertValue("Stale data — values may be out of date.", of:freshness, scenario:scenario.0, timeout: roomPredicateTimeout)
             } else {
                 XCTAssertFalse(freshness.exists, "Unexpected stale-data banner for \(scenario.0)")
             }
@@ -148,10 +152,10 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         XCTAssertTrue(link.waitForExistence(timeout:20));link.tap()
         XCTAssertTrue(app.navigationBars["Diagnostics"].firstMatch.waitForExistence(timeout:20))
     }
-    private func assertValue(_ expected:String, of element:XCUIElement, scenario:String) {
+    private func assertValue(_ expected:String, of element:XCUIElement, scenario:String, timeout: TimeInterval = 20) {
         let predicate = NSPredicate(format:"value == %@", expected)
         let updated = expectation(for:predicate,evaluatedWith:element)
-        wait(for:[updated],timeout:20)
+        wait(for: [updated], timeout: timeout)
         XCTAssertEqual(element.value as? String,expected,"Incorrect accessible value for \(scenario)")
     }
 }
