@@ -21,8 +21,8 @@ Select scheme **Cave**, choose an iPhone simulator, then Product > Run. No real 
 ```sh
 python3 contracts/reference.py
 swift test
-xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug \\
-  -destination 'generic/platform=iOS Simulator' \\
+xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath /tmp/cave-demo CODE_SIGNING_ALLOWED=NO build
 ````
 
