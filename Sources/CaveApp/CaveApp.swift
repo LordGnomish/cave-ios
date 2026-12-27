@@ -294,8 +294,9 @@ private struct CaveSettingsScreen:View{
                 CaveHeader(title:"Settings",subtitle:"Manage your home connection")
                 VStack(alignment:.leading,spacing:10){
                     Label("Local controller",systemImage:"network").font(.headline)
-                    CaveStatusPill(text:"Connection pending")
-                    Text("Cave keeps home controls local. A verified controller connection is required before commands are enabled.").font(.subheadline).foregroundStyle(CaveStyle.muted)
+                    CaveStatusPill(text:"Read-only pilot · setup pending")
+                    Button("Connect to home") {}.buttonStyle(.borderedProminent).disabled(true).accessibilityIdentifier("local-connect-pending")
+                    Text("Local network access will be requested when you connect to your verified home controller. No live connection or commands are enabled yet.").font(.subheadline).foregroundStyle(CaveStyle.muted)
                 }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
                 .background(CaveStyle.surface,in:RoundedRectangle(cornerRadius:16))
                 NavigationLink{FixtureBrowser()}label:{
@@ -309,3 +310,4 @@ private struct CaveSettingsScreen:View{
         }.background(CaveStyle.canvas).foregroundStyle(CaveStyle.ink).toolbar(.hidden,for:.navigationBar)
     }
 }
+
