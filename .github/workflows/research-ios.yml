@@ -19,6 +19,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends libjansson-dev
           bash scripts/native-room-e2e.sh
+          bash scripts/native-charging-e2e.sh
   package:
     needs: native-fixtures
     runs-on: macos-26
@@ -42,6 +43,7 @@ jobs:
           app="$RUNNER_TEMP/cave-demo/Build/Products/Debug-iphonesimulator/Cave.app"
           test -x "$app/Cave"
           cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
+          cmp contracts/native-charging-client-v1.json "$app/native-charging-client-v1.json"
           test -f "$app/Assets.car"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist")" = AppIcon
       - name: Boot iPhone simulator and launch local fixture app
@@ -78,6 +80,7 @@ jobs:
           xcrun vtool -show-build "$app/Cave" | tee "$RUNNER_TEMP/cave-device-platform.txt"
           grep -Eq 'platform[[:space:]]+IOS$' "$RUNNER_TEMP/cave-device-platform.txt"
           cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
+          cmp contracts/native-charging-client-v1.json "$app/native-charging-client-v1.json"
           test -f "$app/Assets.car"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app/Info.plist")" = AppIcon
           cmp contracts/twin-v1.synthetic.json "$app/twin-v1.synthetic.json"

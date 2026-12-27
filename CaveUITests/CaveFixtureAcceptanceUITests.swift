@@ -67,6 +67,31 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         XCTAssertEqual(app.switches.count,0)
         XCTAssertEqual(app.textFields.count,0)
     }
+    func testChargingNativeFixtures() {
+        continueAfterFailure=false
+        let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave")
+        app.launch()
+        let link=app.descendants(matching:.any)["open-charging"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:20));link.tap()
+        XCTAssertTrue(app.navigationBars["Charging"].waitForExistence(timeout:20))
+        let picker=app.descendants(matching:.any)["charging-scenario"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout:20))
+        let rows=[("Nominal",["16 A","80 %","0 pp"]),("Idle zero limit",["0 A","80 %","0 pp"]),("Unverified charger",["Not reported","80 %","0 pp"]),("Valid zero SOC",["16 A","0 %","20 pp"]),("Missing SOC",["16 A","Not reported","Not reported"]),("Expired SOC",["16 A","Not reported","Not reported"]),("Wrong Tesla source",["16 A","Not reported","Not reported"]),("Charger fault",["Not reported","15 %","5 pp"]),("Both unknown",["Not reported","Not reported","Not reported"])]
+        let ids=["allowed-current","usable-soc","reserve-deficit"]
+        for (i,row) in rows.enumerated() {
+            if i != 0 {
+                picker.tap();let option=app.buttons[row.0].firstMatch
+                XCTAssertTrue(option.waitForExistence(timeout:20));option.tap()
+            }
+            for (j,id) in ids.enumerated() {
+                let card=app.descendants(matching:.any)["charging-card-\(id)"].firstMatch
+                XCTAssertTrue(card.waitForExistence(timeout:20))
+                assertValue(row.1[j],of:card,scenario:row.0)
+            }
+            XCTAssertFalse(app.descendants(matching:.any)["charging-rejected"].exists)
+            XCTAssertEqual(app.switches.count,0)
+        }
+    }
     private func assertValue(_ expected:String, of element:XCUIElement, scenario:String) {
         let predicate = NSPredicate(format:"value == %@", expected)
         let updated = expectation(for:predicate,evaluatedWith:element)

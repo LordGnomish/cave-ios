@@ -11,6 +11,11 @@ private struct FixtureBrowser: View {
     @State private var selection = 0
     private let models: [RoomModeState] = Self.loadModels()
     private let twin: TwinModel? = Self.loadTwin()
+    private let charging:[ChargingModel] = Self.loadCharging()
+    private static func loadCharging()->[ChargingModel] {
+        guard let url=Bundle.main.url(forResource:"native-charging-client-v1",withExtension:"json"),let data=try? Data(contentsOf:url),let raw=try? JSONSerialization.jsonObject(with:data),let result=NativeChargingPresentation.bundle(raw) else{return []}
+        return result
+    }
     private static func loadTwin()->TwinModel? {
         guard let url=Bundle.main.url(forResource:"twin-v1.synthetic",withExtension:"json") else{return nil}
         return TwinModel.readLocal(url)
@@ -32,6 +37,7 @@ private struct FixtureBrowser: View {
         NavigationStack {
             VStack {
                 if let twin { NavigationLink("Digital twin") { TwinView(example:twin) }.accessibilityIdentifier("open-digital-twin") }
+                NavigationLink("Charging") { ChargingFixtureView(models:charging) }.accessibilityIdentifier("open-charging")
                 Text("Read-only synthetic fixture · no live connection")
                     .font(.footnote).foregroundStyle(.secondary)
                 if models.count == Self.names.count {
