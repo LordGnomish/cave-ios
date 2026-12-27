@@ -12,6 +12,11 @@ private struct FixtureBrowser: View {
     private let models: [RoomModeState] = Self.loadModels()
     private let twin: TwinModel? = Self.loadTwin()
     private let charging:[ChargingModel] = Self.loadCharging()
+    private let hems:[HemsModel] = Self.loadHems()
+    private static func loadHems()->[HemsModel] {
+        guard let url=Bundle.main.url(forResource:"native-hems-client-v1",withExtension:"json"),let data=try? Data(contentsOf:url),let raw=try? JSONSerialization.jsonObject(with:data),let result=NativeHemsPresentation.bundle(raw) else{return []}
+        return result
+    }
     private static func loadCharging()->[ChargingModel] {
         guard let url=Bundle.main.url(forResource:"native-charging-client-v1",withExtension:"json"),let data=try? Data(contentsOf:url),let raw=try? JSONSerialization.jsonObject(with:data),let result=NativeChargingPresentation.bundle(raw) else{return []}
         return result
@@ -38,6 +43,7 @@ private struct FixtureBrowser: View {
             VStack {
                 if let twin { NavigationLink("Digital twin") { TwinView(example:twin) }.accessibilityIdentifier("open-digital-twin") }
                 NavigationLink("Charging") { ChargingFixtureView(models:charging) }.accessibilityIdentifier("open-charging")
+                NavigationLink("Energy plan") { HemsFixtureView(models:hems) }.accessibilityIdentifier("open-hems")
                 Text("Read-only synthetic fixture · no live connection")
                     .font(.footnote).foregroundStyle(.secondary)
                 if models.count == Self.names.count {

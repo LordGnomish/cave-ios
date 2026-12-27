@@ -92,6 +92,28 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
             XCTAssertEqual(app.switches.count,0)
         }
     }
+    func testHemsShadowFixtures(){
+        continueAfterFailure=false
+        let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave")
+        app.launch()
+        let link=app.descendants(matching:.any)["open-hems"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:20));link.tap()
+        XCTAssertTrue(app.navigationBars["Energy plan"].waitForExistence(timeout:20))
+        let picker=app.descendants(matching:.any)["hems-scenario"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout:20))
+        let interval=app.staticTexts["hems-interval"].firstMatch
+        XCTAssertTrue(interval.waitForExistence(timeout:20));XCTAssertEqual(interval.label,"1872–2039 Wh")
+        let labels=["Reserve constraint","Grid loss","Phase constraint","Manual hold","Stale observation","Writer loss"]
+        for (i,name) in labels.enumerated(){
+            picker.tap();let option=app.buttons[name].firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout:20));option.tap()
+            let denied=app.staticTexts["hems-bounds-unavailable"].firstMatch
+            XCTAssertTrue(denied.waitForExistence(timeout:20));XCTAssertFalse(interval.exists)
+            let status=app.staticTexts["hems-status"].firstMatch
+            XCTAssertTrue(status.exists);XCTAssertEqual(status.label,i==0||i==2 ? "Physical phase or reserve constraint" : "Policy or safety precondition failed")
+            XCTAssertEqual(app.switches.count,0)
+        }
+    }
     private func assertValue(_ expected:String, of element:XCUIElement, scenario:String) {
         let predicate = NSPredicate(format:"value == %@", expected)
         let updated = expectation(for:predicate,evaluatedWith:element)
