@@ -129,6 +129,18 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Energy"].exists)
         XCTAssertTrue(app.tabBars.buttons["Settings"].exists)
     }
+    func testFloorPlanFromRooms() {
+        continueAfterFailure=false
+        let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave");app.launch()
+        let rooms=app.tabBars.buttons["Rooms"];XCTAssertTrue(rooms.waitForExistence(timeout:20));rooms.tap()
+        let link=app.descendants(matching:.any)["open-floor-plan"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:20));link.tap()
+        XCTAssertTrue(app.navigationBars["Digital twin"].waitForExistence(timeout:20))
+        let alpha=app.buttons["twin-room-l1.alpha"].firstMatch
+        XCTAssertTrue(alpha.waitForExistence(timeout:20));alpha.tap()
+        let selected=app.staticTexts["twin-selected-room"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout:20));XCTAssertEqual(selected.label,"Example room Alpha")
+    }
     private func openDiagnostics(_ app:XCUIApplication) {
         let settings=app.tabBars.buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout:20));settings.tap()

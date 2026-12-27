@@ -143,6 +143,7 @@ private struct CaveMetric:View {
     }
 }
 private struct CaveEnergyHero:View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body:some View {
         VStack(alignment:.leading,spacing:17){
             HStack(alignment:.top){
@@ -153,10 +154,18 @@ private struct CaveEnergyHero:View {
                 Spacer()
                 Image(systemName:"bolt.circle").font(.system(size:36,weight:.light)).foregroundStyle(CaveStyle.amber)
             }
-            HStack(alignment:.top,spacing:8){
-                CaveMetric(icon:"sun.max.fill",label:"Solar",value:"—")
-                CaveMetric(icon:"battery.75percent",label:"Battery",value:"—")
-                CaveMetric(icon:"ev.charger.fill",label:"Charging",value:"—")
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment:.leading,spacing:16){
+                    CaveMetric(icon:"sun.max.fill",label:"Solar",value:"—")
+                    CaveMetric(icon:"battery.75percent",label:"Battery",value:"—")
+                    CaveMetric(icon:"ev.charger.fill",label:"Charging",value:"—")
+                }
+            } else {
+                HStack(alignment:.top,spacing:8){
+                    CaveMetric(icon:"sun.max.fill",label:"Solar",value:"—")
+                    CaveMetric(icon:"battery.75percent",label:"Battery",value:"—")
+                    CaveMetric(icon:"ev.charger.fill",label:"Charging",value:"—")
+                }
             }
             Rectangle().fill(Color.white.opacity(0.17)).frame(height:1)
             HStack(spacing:7){
@@ -189,8 +198,8 @@ private struct CaveHomeScreen:View {
                     Text("Connect your home to enable device controls. No cloud connection is required.").font(.subheadline).foregroundStyle(CaveStyle.muted)
                 }.padding(17).frame(maxWidth:.infinity,alignment:.leading)
                  .background(CaveStyle.surface,in:RoundedRectangle(cornerRadius:16))
-            }.padding(.horizontal,20).padding(.top,16).padding(.bottom,24)
-        }.background(CaveStyle.canvas).foregroundStyle(CaveStyle.ink).toolbar(.hidden,for:.navigationBar)
+            }.padding(.horizontal,20).padding(.top,16).padding(.bottom,36)
+        }.safeAreaPadding(.bottom,16).background(CaveStyle.canvas).foregroundStyle(CaveStyle.ink).toolbar(.hidden,for:.navigationBar)
         .accessibilityIdentifier("cave-home")
     }
 }
@@ -204,7 +213,7 @@ private struct CaveRoomCard:View {
                 Spacer()
                 Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(CaveStyle.muted)
             }
-            Text(room.name).font(.headline.weight(.semibold)).foregroundStyle(CaveStyle.ink).lineLimit(1)
+            Text(room.name).font(.headline.weight(.semibold)).foregroundStyle(CaveStyle.ink).lineLimit(2)
             Text(room.subtitle).font(.caption).foregroundStyle(CaveStyle.muted).lineLimit(2)
             Text("Setup pending").font(.caption2.weight(.medium)).foregroundStyle(CaveStyle.muted)
         }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
@@ -214,10 +223,27 @@ private struct CaveRoomCard:View {
     }
 }
 private struct CaveRoomsScreen:View{
+    private let twin: TwinModel? = {
+        guard let url=Bundle.main.url(forResource:"twin-v1.synthetic",withExtension:"json") else{return nil}
+        return TwinModel.readLocal(url)
+    }()
     var body:some View{
         ScrollView{
             VStack(alignment:.leading,spacing:18){
                 CaveHeader(title:"Rooms",subtitle:"Comfort and control by room")
+                if let twin {
+                    NavigationLink { TwinView(example:twin).toolbar(.visible,for:.navigationBar) } label: {
+                        HStack(alignment:.center,spacing:14){
+                            Image(systemName:"square.stack.3d.up").font(.system(size:26,weight:.medium)).foregroundStyle(.white)
+                                .frame(width:58,height:58).background(CaveStyle.forest,in:RoundedRectangle(cornerRadius:16))
+                            VStack(alignment:.leading,spacing:5){
+                                Text("Floor plan").font(.headline).foregroundStyle(CaveStyle.ink)
+                                Text("Open your local model · example included").font(.caption).foregroundStyle(CaveStyle.muted)
+                            }
+                            Spacer(minLength:0);Image(systemName:"chevron.right").foregroundStyle(CaveStyle.forest)
+                        }.padding(17).frame(maxWidth:.infinity,alignment:.leading).background(CaveStyle.surface,in:RoundedRectangle(cornerRadius:18))
+                    }.buttonStyle(.plain).accessibilityIdentifier("open-floor-plan")
+                }
                 Text("Example layout · rooms appear after local setup").font(.footnote).foregroundStyle(CaveStyle.muted)
                 ForEach(CaveRoom.all){room in NavigationLink{CaveRoomScreen(room:room)}label:{CaveRoomCard(room:room)}.buttonStyle(.plain)}
             }.padding(20)
