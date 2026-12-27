@@ -18,8 +18,7 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         ]
         let app = XCUIApplication(bundleIdentifier: "cave.fixtures.Cave")
         app.launch()
-        XCTAssertTrue(app.navigationBars["Cave"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching:.any)["cave-logo"].firstMatch.waitForExistence(timeout:20))
+        openDiagnostics(app)
         let picker = app.descendants(matching: .any)["fixture-scenario"].firstMatch
         guard picker.waitForExistence(timeout: 10) else {
             XCTFail("Fixture picker missing; snapshot may have been rejected"); return
@@ -57,6 +56,7 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
     func testDigitalTwinSyntheticNavigation() {
         let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave")
         app.launch()
+        openDiagnostics(app)
         let link=app.descendants(matching:.any)["open-digital-twin"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout:10));link.tap()
         XCTAssertTrue(app.navigationBars["Digital twin"].waitForExistence(timeout:20))
@@ -71,6 +71,7 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         continueAfterFailure=false
         let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave")
         app.launch()
+        openDiagnostics(app)
         let link=app.descendants(matching:.any)["open-charging"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout:20));link.tap()
         XCTAssertTrue(app.navigationBars["Charging"].waitForExistence(timeout:20))
@@ -96,6 +97,7 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
         continueAfterFailure=false
         let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave")
         app.launch()
+        openDiagnostics(app)
         let link=app.descendants(matching:.any)["open-hems"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout:20));link.tap()
         XCTAssertTrue(app.navigationBars["Energy plan"].waitForExistence(timeout:20))
@@ -113,6 +115,26 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
             XCTAssertTrue(status.exists);XCTAssertEqual(status.label,i==0||i==2 ? "Physical phase or reserve constraint" : "Policy or safety precondition failed")
             XCTAssertEqual(app.switches.count,0)
         }
+    }
+    func testProductDashboardFirst() {
+        continueAfterFailure=false
+        let app=XCUIApplication(bundleIdentifier:"cave.fixtures.Cave")
+        app.launch()
+        XCTAssertTrue(app.descendants(matching:.any)["cave-logo"].firstMatch.waitForExistence(timeout:20))
+        XCTAssertTrue(app.staticTexts["Your home, in your hands"].waitForExistence(timeout:20))
+        XCTAssertTrue(app.staticTexts["Local setup pending"].exists)
+        XCTAssertTrue(app.descendants(matching:.any)["energy-hero"].firstMatch.exists)
+        XCTAssertFalse(app.descendants(matching:.any)["fixture-scenario"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Rooms"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Energy"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Settings"].exists)
+    }
+    private func openDiagnostics(_ app:XCUIApplication) {
+        let settings=app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:20));settings.tap()
+        let link=app.descendants(matching:.any)["open-diagnostics"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:20));link.tap()
+        XCTAssertTrue(app.navigationBars["Diagnostics"].firstMatch.waitForExistence(timeout:20))
     }
     private func assertValue(_ expected:String, of element:XCUIElement, scenario:String) {
         let predicate = NSPredicate(format:"value == %@", expected)
