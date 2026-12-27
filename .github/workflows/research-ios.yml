@@ -42,4 +42,24 @@ jobs:
           sleep 5
           xcrun simctl spawn "$udid" launchctl list | grep -F cave.fixtures.Cave
           xcrun simctl terminate "$udid" cave.fixtures.Cave
-          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+
+  device-build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build unsigned physical iOS candidate (not an installable signed app)
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/cave-device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          app="$RUNNER_TEMP/cave-device/Build/Products/Debug-iphoneos/Cave.app"
+          test -x "$app/Cave"
+          xcrun lipo -archs "$app/Cave" | grep -qw arm64
+          xcrun vtool -show-build "$app/Cave" | tee "$RUNNER_TEMP/cave-device-platform.txt"
+          grep -Eq 'platform[[:space:]]+IOS$' "$RUNNER_TEMP/cave-device-platform.txt"
+          cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
+          cmp contracts/twin-v1.synthetic.json "$app/twin-v1.synthetic.json"
