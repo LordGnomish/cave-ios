@@ -13,6 +13,8 @@
 		000000000000000000000005 = {isa = PBXBuildFile; fileRef = 000000000000000000000016; };
 		000000000000000000000006 = {isa = PBXBuildFile; fileRef = 000000000000000000000017; };
 
+		000000000000000000000007 = {isa = PBXBuildFile; fileRef = 000000000000000000000018; };
+
 /* PBXFileReference */
 		000000000000000000000011 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cave.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveApp/CaveApp.swift; sourceTree = "<group>"; };
@@ -22,13 +24,16 @@
 		000000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CaveUI/NativeRoomPresentation.swift; sourceTree = "<group>"; };
 		000000000000000000000017 = {isa = PBXFileReference; lastKnownFileType = text.json; path = contracts/native-room-client-v1.json; sourceTree = "<group>"; };
 
+		000000000000000000000018 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaveUITests/CaveFixtureAcceptanceUITests.swift; sourceTree = "<group>"; };
+		000000000000000000000019 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaveUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+
 /* PBXGroup */
 		000000000000000000000021 = {
 			isa = PBXGroup;
-			children = (000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000022, );
+			children = (000000000000000000000012, 000000000000000000000013, 000000000000000000000014, 000000000000000000000015, 000000000000000000000016, 000000000000000000000017, 000000000000000000000018, 000000000000000000000022, );
 			sourceTree = "<group>";
 		};
-		000000000000000000000022 = {isa = PBXGroup; children = (000000000000000000000011, ); name = Products; sourceTree = "<group>"; };
+		000000000000000000000022 = {isa = PBXGroup; children = (000000000000000000000011, 000000000000000000000019, ); name = Products; sourceTree = "<group>"; };
 
 /* PBXNativeTarget */
 		000000000000000000000032 = {
@@ -43,6 +48,20 @@
 			productType = "com.apple.product-type.application";
 		};
 
+		000000000000000000000033 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000063;
+			buildPhases = (000000000000000000000043, 000000000000000000000044, 000000000000000000000045, );
+			buildRules = ();
+			dependencies = (000000000000000000000071, );
+			name = CaveUITests;
+			productName = CaveUITests;
+			productReference = 000000000000000000000019;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		000000000000000000000071 = {isa = PBXTargetDependency; target = 000000000000000000000032; targetProxy = 000000000000000000000072; };
+		000000000000000000000072 = {isa = PBXContainerItemProxy; containerPortal = 000000000000000000000031; proxyType = 1; remoteGlobalIDString = 000000000000000000000032; remoteInfo = Cave; };
+
 /* PBXProject */
 		000000000000000000000031 = {
 			isa = PBXProject;
@@ -50,7 +69,7 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
-				TargetAttributes = {000000000000000000000032 = {CreatedOnToolsVersion = 26.6; }; };
+				TargetAttributes = {000000000000000000000032 = {CreatedOnToolsVersion = 26.6; }; 000000000000000000000033 = {CreatedOnToolsVersion = 26.6; TestTargetID = 000000000000000000000032; }; };
 			};
 			buildConfigurationList = 000000000000000000000061;
 			compatibilityVersion = "Xcode 14.0";
@@ -61,7 +80,7 @@
 			productRefGroup = 000000000000000000000022;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (000000000000000000000032, );
+			targets = (000000000000000000000032, 000000000000000000000033, );
 		};
 
 /* PBXResourcesBuildPhase */
@@ -74,6 +93,10 @@
 			files = (000000000000000000000001, 000000000000000000000002, 000000000000000000000003, 000000000000000000000004, 000000000000000000000005, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+
+		000000000000000000000043 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000007, ); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000044 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000045 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 
 /* XCBuildConfiguration */
 		000000000000000000000051 = {isa = XCBuildConfiguration; buildSettings = {}; name = Debug; };
@@ -97,9 +120,22 @@
 			name = Debug;
 		};
 
+		000000000000000000000053 = {isa = XCBuildConfiguration; buildSettings = {
+			GENERATE_INFOPLIST_FILE = YES;
+			IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+			PRODUCT_BUNDLE_IDENTIFIER = cave.fixtures.CaveUITests;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SDKROOT = iphonesimulator;
+			SUPPORTED_PLATFORMS = iphonesimulator;
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = 1;
+			TEST_TARGET_NAME = Cave;
+		}; name = Debug; };
+
 /* XCConfigurationList */
 		000000000000000000000061 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000051, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
 		000000000000000000000062 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000052, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		000000000000000000000063 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000053, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
 	};
 	rootObject = 000000000000000000000031;
 }
