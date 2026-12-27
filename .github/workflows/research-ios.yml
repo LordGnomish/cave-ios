@@ -22,10 +22,6 @@ jobs:
           swift --version
           xcodebuild -version
           swift test
-      - name: iOS Simulator SDK compile (not execution)
-        run: |
-          set -euo pipefail
-          xcodebuild -scheme CaveUI -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Build actual unsigned simulator app
         run: |
           set -euo pipefail
