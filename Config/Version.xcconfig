@@ -1,0 +1,4 @@
+// Proposed initial public fixture metadata, based on previously observed local installation 0.1.0 (3).
+// Not a release or installation authorization; versioned promotion requires owner approval.
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 3
