@@ -47,9 +47,8 @@ struct HomeScreen {
         let things: [NamedThing] = isOver ? [] : shown.things.map { ($0, names?.called($0)?.name) }
 
         let rooms = (names?.rooms ?? []).map { room in
-            let id = room["id"].text
-            let inside = things.filter { $0.name != nil && $0.thing.room == id }
-            return Room(id: id, name: room["name"].text ?? "", inside: inside, state: state, words: words)
+            let inside = things.filter { $0.name != nil && $0.thing.room == room.id }
+            return Room(id: room.id, name: room.name, inside: inside, state: state, words: words)
         }
         let nameless = things.filter { $0.name == nil }
         let group = Room(id: nil, name: words.say("nameless.group"), inside: nameless, state: state, words: words)
@@ -114,15 +113,6 @@ private extension Double {
     /// A half goes up, because nothing that comes here is below zero.
     /// A number that is too large for Int would end the program. No home sends one, and here it is 0.
     var whole: Int { Int(exactly: rounded()) ?? 0 }
-}
-
-private extension HomeNames {
-    /// All rooms, in their order. HomeNames keeps them for itself, so this looks into it from outside.
-    /// It can go as soon as HomeNames shows them.
-    var rooms: [JSON] {
-        let answer = Mirror(reflecting: self).children.first?.value as? JSON
-        return answer?["rooms"].list ?? []
-    }
 }
 
 /// The texts of one language. The app makes them once, out of the bytes of contracts/home-words.json.

@@ -57,6 +57,15 @@ final class HomeScreenTests: XCTestCase {
         XCTAssertEqual(said.map { Array($0.utf8) }, Array("5\u{301}5\r\n".utf8))
     }
 
+    func testRoomsStayInTheOrderOfTheNames() throws {
+        // Neither the ids nor the names stand in the order of the alphabet.
+        let rooms = [("room-2", "Salon"), ("room-3", "Banyo"), ("room-1", "Mutfak")]
+        let list = rooms.map { JSON.object(["id": .text($0), "name": .text($1)]) }
+        let names = JSON.object(["rooms": .list(list), "things": .list([])])
+        let screen = try screen(.object(["state": .text("nothing")]), names, in: "tr")
+        XCTAssertEqual(screen.rooms.map { [$0.id, $0.name] }, rooms.map { [$0, $1] })
+    }
+
     /// The examples with other names. Where the old name came out, the new one has to come out now.
     private func examples(calling one: String, _ other: String) -> JSON {
         var text = String(decoding: examplesFile, as: UTF8.self)
