@@ -9,20 +9,13 @@ permissions:
 jobs:
   package:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Shared synthetic fixture checks
         run: python3 contracts/reference.py
-      - name: What this Mac is, only for this one run
-        run: |
-          sysctl hw.memsize hw.ncpu
-          xcrun simctl list devices available
-          plutil -convert json -o - /System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k:d["year_to_release"].get(v,{}).get("iOS") for k,v in d["symbols"].items() if "house" in k and "slash" in k or k in ("house","chevron.backward","exclamationmark.triangle")})' || true
-      - name: Let an iPhone and an iPad start while the rest is built
-        run: xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; [print(next(x["udid"] for runtime,devs in sorted(d.items(),reverse=True) if "iOS" in runtime for x in devs if x["name"].startswith(kind))) for kind in ("iPhone","iPad Pro 11")]' | xargs -n1 xcrun simctl boot
       - name: Native Swift package tests
         run: |
           set -euo pipefail
@@ -53,11 +46,10 @@ jobs:
           xcrun simctl terminate "$udid" cave.fixtures.Cave
           xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests/testAllNativeFixtures -only-testing:CaveUITests/InventedHomeUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test | tee "$RUNNER_TEMP/iphone.log"
       - name: Look at the invented home on an iPad too, which asks for less motion
-        if: always()
         run: |
           set -euo pipefail
-          udid=$(xcrun simctl list devices booted | grep -F iPad | grep -oE '[0-9A-F-]{36}')
-          xcrun simctl bootstatus "$udid" -b
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime,devs in sorted(d.items(),reverse=True) if "iOS" in runtime for x in devs if x["name"].startswith("iPad Pro 11")))')
+          xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b
           xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
           xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/InventedHomeUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test | tee "$RUNNER_TEMP/ipad.log"
       - name: Every picture is there, and every test has passed
@@ -66,7 +58,7 @@ jobs:
           printf '%s.png\n' {iphone,ipad}-{usual-{tr,en}{,-large}-{day-standing-{tiles,room},night-{lying-room,standing-{room,tiles}}},words-{cut-off,not-there}} \
             iphone-{{lost-tr,many-tr,long-tr-large}-day-standing-{tiles,room},{signed_out,not_allowed,smaller,empty}-tr-day-standing-tiles} \
             ipad-{{usual-tr,lost-tr,many-tr,long-tr-large}-day-lying-{tiles,room},{signed_out,not_allowed,smaller,empty}-tr-day-lying-tiles} | sort | diff - <(ls "$RUNNER_TEMP/pictures" | sort)
-          test "$(cat "$RUNNER_TEMP/iphone.log" "$RUNNER_TEMP/ipad.log" | grep -c "^Test Case .* passed (")" -eq 19
+          test "$(cat "$RUNNER_TEMP"/i*.log | grep -c "^Test Case .* passed (")" -eq 19
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
