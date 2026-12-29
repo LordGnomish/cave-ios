@@ -6,6 +6,10 @@ Native SwiftUI iPhone and iPad client for Cave's local-first smart-home and ener
 
 **Research prototype.** The default branch includes a reusable Swift package, an actual Xcode fixture app, and tests. The [digital-twin/UI research PR](https://github.com/LordGnomish/cave-ios/pull/3) adds a product-style home screen, local geometry viewer, charging and HEMS fixture views, limited read-only local light admission, and an unsigned arm64 physical-device build check. These additions are in draft; the prototype is not an App Store distribution, verified live household service, or live control application. Bundled data are fictional.
 
+## What the app shows now
+
+It opens with a home: how many lamps are on, and a tile for each room with its light and its air. A tap on a tile opens the room with its lamps, on an iPhone as a page of its own, and on a wide iPad beside the tiles. What is old or not known has a dashed frame and no light. The app speaks English and Turkish, follows day and night, and works with every size of letters. **This home is invented, and the app says so on top.** It cannot ask a real home yet, nobody can sign in, and it switches nothing. Started with the word `-fixtures`, it shows the older page with seven examples. The workflow looks at every page on an iPhone and on an iPad, and keeps the pictures for 14 days.
+
 ## Run the demo
 
 Use macOS with Xcode and an installed iOS simulator. The reusable Swift package declares Swift tools 6.0, iOS 17 and macOS 14 minimum platforms; the Xcode app and simulator must use compatible SDKs. Hosted verification uses macos-26.

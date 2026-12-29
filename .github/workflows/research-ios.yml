@@ -29,6 +29,7 @@ jobs:
           app="$RUNNER_TEMP/cave-demo/Build/Products/Debug-iphonesimulator/Cave.app"
           test -x "$app/Cave"
           cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
+          cmp contracts/home-words.json "$app/home-words.json"
       - name: Boot iPhone simulator and launch local fixture app
         run: |
           set -euo pipefail
@@ -42,4 +43,36 @@ jobs:
           sleep 5
           xcrun simctl spawn "$udid" launchctl list | grep -F cave.fixtures.Cave
           xcrun simctl terminate "$udid" cave.fixtures.Cave
-          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests/testAllNativeFixtures CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+          xcrun simctl ui "$udid" appearance dark; sleep 3; xcrun simctl ui "$udid" appearance light # only then a test can bring the night
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests/testAllNativeFixtures -only-testing:CaveUITests/InventedHomeUITests -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+      - name: Look at the invented home on an iPad too, which asks for less motion
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime,devs in sorted(d.items(),reverse=True) if "iOS" in runtime for x in devs if x["name"].startswith("iPad Pro 11")))')
+          xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b
+          xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          xcrun simctl ui "$udid" appearance dark; sleep 3; xcrun simctl ui "$udid" appearance light
+          xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/InventedHomeUITests -resultBundlePath "$RUNNER_TEMP/ipad.xcresult" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
+      - name: Every picture is there
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/pictures" && cd "$RUNNER_TEMP/pictures"
+          for device in iphone ipad; do
+            xcrun xcresulttool export attachments --path "../$device.xcresult" --output-path "../$device"
+            jq -r '.[].attachments[] | .exportedFileName + " " + (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-F-]{36}"; ""))' "../$device/manifest.json" | while read -r file name; do mv "../$device/$file" "$name"; done
+          done
+          ls {iphone,ipad}-usual-{tr,en}{,-large}-{day-standing-{tiles,room},night-{lying-room,standing-{room,tiles}}}.png \
+            iphone-{{lost-tr,many-tr,long-tr-large}-day-standing-{tiles,room},{signed_out,not_allowed,smaller,empty}-tr-day-standing-tiles}.png \
+            ipad-{{usual-tr,lost-tr,many-tr,long-tr-large}-day-lying-{tiles,room},{signed_out,not_allowed,smaller,empty}-tr-day-lying-tiles}.png
+          # As many files as pictures that the tests took. So none has taken the place of another one.
+          taken=$(jq -s 'map(.[].attachments | length) | add' ../{iphone,ipad}/manifest.json); files=$(ls | wc -l)
+          echo "pictures taken:" $taken "files:" $files "expected: 82"
+          test "$taken" -eq 82
+          test "$files" -eq 82
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pictures-of-the-home-${{ github.sha }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 14
