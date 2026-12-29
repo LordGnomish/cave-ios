@@ -41,7 +41,7 @@ import XCTest
     }
     func comes(_ kind: String, _ answer: String, _ end: HomePiece = .end) { // for the last question of this kind
         let question = questions.last { $0.kind == kind }!
-        question.hears(.head(status: Int(answer) ?? 200, type: "Application/JSON; charset=utf-8"))
+        question.hears(.head(status: Int(answer) ?? 200, type: kind == "changes" ? " text/event-stream ;" : "Application/JSON; charset=utf-8"))
         guard Int(answer) == nil else { return question.hears(.bytes([10])) } // and this body does not end
         let word = question.request.url!.query()!.dropFirst(4).prefix { $0 != "&" }
         let bytes = [UInt8](answer.replacingOccurrences(of: "@ASK@", with: word).utf8)
@@ -162,14 +162,21 @@ import XCTest
         XCTAssertEqual(home.seen.count, 5)
     }
     func testThePhoneSleepsForAnHourInTheMiddleOfAQuestion() async {
-        let home = TestHome(then: [:])
-        home.says("changed")
-        home.sleeps(3_600_000)
-        home.comes("values", TestHome.lamp.replacingOccurrences(of: "true", with: "false")) // it was given up
-        XCTAssertEqual(home.seen.last, "lost old on Kitchen")
-        home.sleeps(3_600_000)
-        home.pass(0) // now a timer is the first to notice it
-        XCTAssertEqual(home.asked["values"], [0, 0, 3_600, 7_200])
+        let off = TestHome.lamp.replacingOccurrences(of: "true", with: "false")
+        let late = [("values", off, ["4", "names 0", "values 3600", "changes 3600"]),
+                    ("names", TestHome.kitchen, ["5", "values 0", "values 3600", "changes 3600", "names 3600"]),
+                    ("changes", "503", ["5", "values 0", "names 0", "values 3600", "changes 3600"])]
+        for (kind, answer, left) in late { // each one is the first that comes after the hour
+            let home = TestHome(then: [:])
+            home.watch.wasAway()
+            home.sleeps(3_600_000)
+            home.comes(kind, answer) // it was given up
+            XCTAssertEqual(home.seen.last, "lost old on Kitchen")
+            XCTAssertEqual(home.left, left) // old and new ones have their own timers and requests
+            home.sleeps(3_600_000)
+            home.pass(0) // and now a timer is the first
+            XCTAssertEqual(home.asked["values"], [0, 0, 3_600, 7_200])
+        }
     }
     func testTheClockIsSetBackByADayWhileTheAppIsOpen() async {
         let home = TestHome()
@@ -186,6 +193,18 @@ import XCTest
         home.pass(22_999)
         XCTAssertEqual(home.asked["values"], [0, 0, 30, 40, 41])
         XCTAssertEqual(home.left, ["3"])
+    }
+    func testOnlyTextEventStreamIsALineAndAPageIsTheEnd() async {
+        let types: [String?: Int] = ["Text/Event-Stream; charset=utf-8": 3, "application/json": 2, nil: 2, "text/plain": 2,
+                                     "text/event-streams": 2, "text/html": 1]
+        for (type, count) in types { // so many questions: at the start, and then for the end or for each word
+            let home = TestHome()
+            if type == "text/html" { home.sleeps(3_600_000) } // a no counts also when it is the first thing after a pause
+            home.questions[2].hears(.head(status: 200, type: type))
+            home.says("changed", "changed")
+            XCTAssertEqual(home.asked["values"]!.count, count, type ?? "no type")
+            XCTAssertEqual(home.seen.last, count == 1 ? "signed_out" : "good new on Kitchen")
+        }
     }
     func testAQuietHomeForAnHourNeverLooksOld() async {
         let home = TestHome()

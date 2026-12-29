@@ -41,8 +41,12 @@ import XCTest
             XCTAssertEqual(TestHome(["values": text, "names": TestHome.kitchen]).seen.last, seen)
         }
         let home = TestHome([:])
-        for count in [262_144, 1] { home.questions[0].hears(.bytes([UInt8](repeating: 32, count: count))) }
-        XCTAssertEqual(home.left, ["4", "names 0", "changes 0"]) // at once, and not after ten seconds
+        let ask = HomeAsk(home: URL(string: "https://home.test")!, room: nil, session: "", tools: home)!
+        var held: [Int] = []
+        ask.send(.values, "", begins: { _ in }) { answer, _ in if case .response(_, _, let bytes) = answer { held.append(bytes.count) } }
+        for count in [262_144, 1, 65_536] { home.questions.last!.hears(.bytes([UInt8](repeating: 32, count: count))) }
+        XCTAssertEqual(held, [262_144, 262_145]) // never more than what is allowed and one piece
+        XCTAssertFalse(home.questions.last!.isOpen) // at once, and not after ten seconds
     }
     func testThePhoneKeepsNothingAndItsWordsAreLongEnough() async {
         let phone = HomePhone()

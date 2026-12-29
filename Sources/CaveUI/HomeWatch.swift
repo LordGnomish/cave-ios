@@ -145,7 +145,9 @@
         var isNew = true // until its first word
         ask.send(.changes, "", begins: { ends[.openLine] = $0 }) { [self] answer, isEnd in
             stops(ifNo: answer)
-            guard !isEnd, case .response(200, _, let bytes) = answer else { return lineEnds() }
+            if hasSlept { return wasAway() } // and a new line has taken its place
+            guard !isEnd, case .response(200, let type?, let bytes) = answer, // and nothing but this type is a line
+                  type.wholeMatch(of: #/(?i)\s*text/event-stream\s*(;.*)?/#) != nil else { return lineEnds() }
             for word in reader.hears(bytes) {
                 start(.line, after: 30, act: lineEnds)
                 if !isNew { lost[.line] = nil } // a line that always ends after its first word is not well
