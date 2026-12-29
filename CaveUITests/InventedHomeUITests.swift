@@ -72,6 +72,31 @@ final class InventedHomeUITests: XCTestCase {
         }
     }
 
+    func testZOnlyForOneRun() throws {
+        func say(_ what: String) throws {
+            sleep(1)
+            let color = try colors()
+            XCTContext.runActivity(named: "DIAG \(what): \(device.appearance.rawValue), \(color(3, 300)), \(color(100, 300))") { _ in }
+            try keepPicture("diag-\(what)")
+        }
+        device.appearance = .light
+        app.launch(); try say("1-day")
+        device.appearance = .dark
+        for second in 1...4 { try say("2-night-\(second)") }
+        device.press(.home); try say("3-home")
+        app.activate(); try say("4-back")
+        app.launch(); try say("5-started-again")
+        device.appearance = .light
+        for second in 1...3 { try say("6-day-\(second)") }
+        try app.performAccessibilityAudit()
+        device.appearance = .dark
+        for second in 1...4 { try say("7-audit-night-\(second)") }
+        device.press(.home); try say("8-home")
+        app.activate(); try say("9-back")
+        app.launch(); try say("91-started-again")
+        device.appearance = .light
+    }
+
     private func start(_ answers: [String], _ language: String, _ size: String, _ side: UIDeviceOrientation) throws {
         continueAfterFailure = false
         XCTAssertEqual(UIAccessibility.isReduceMotionEnabled, isPad, "The workflow lets the iPad ask for less motion.")
@@ -113,6 +138,10 @@ final class InventedHomeUITests: XCTestCase {
         right.removeAll { $0.text.isEmpty }
         var wrong: String?
         repeat { wrong = try autoreleasepool { try whatIsWrong(right) } } while wrong != nil && Date.now < end
+        let places = read(try app.snapshot()).map { "\($0.label.prefix(12)) \($0.frame)" }.joined(separator: " | ")
+        XCTContext.runActivity(named: "DIAG places \(answer) \(language)\(size) \(app.frame): \(places)") { _ in }
+        let how1 = "\(answer)-\(language)\(size)-\(device.appearance == .dark ? "night" : "day")-\(device.orientation.rawValue)-\(room ?? "tiles")"
+        if wrong != nil { try keepPicture("wrong-\(how1)") }
         XCTAssertNil(wrong)
         let how = [device.appearance == .dark ? "night" : "day", device.orientation.isLandscape ? "lying" : "standing"]
         try keepPicture("\(answer)-\(language)\(size)-\(how[0])-\(how[1])-\(room == nil ? "tiles" : "room")")
