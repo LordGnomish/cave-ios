@@ -3,13 +3,13 @@ import XCTest
 @testable import CaveUI
 
 final class InventedHomeTests: XCTestCase {
-    /// What this home says in Turkish. In a home that is lost, a thing says no more that it is new. Here it may.
-    private func screen(_ answer: String, _ state: HomeClient.State = .good) throws -> HomeScreen {
+    /// What this home says in Turkish after these answers. Its things may say that they are new in any state.
+    private func screen(_ answers: String..., as state: HomeClient.State? = nil) throws -> HomeScreen {
         let file = URL(fileURLWithPath: "\(#filePath)/../../../contracts/home-words.json").standardized
         let words = try XCTUnwrap(HomeWords([UInt8](Data(contentsOf: file)), languages: ["tr"]))
-        let home = InventedHome(answers: [answer])
-        XCTAssertEqual(home.shown.state, .good)
-        return HomeScreen((state, home.shown.things), names: home.names, words: words)
+        var home = InventedHome(answers: answers)
+        for _ in answers.dropFirst() { home.isAsked() }
+        return HomeScreen(counting: (state ?? home.shown.state, home.shown.things), names: home.names, words: words)
     }
 
     func testItSaysTheSameAsTheHomeOfThePanel() throws {
@@ -29,6 +29,15 @@ final class InventedHomeTests: XCTestCase {
         XCTAssertEqual(sentences.map { $0.prefix(4) }, ["Bu u", "Bu u", "This", "This", "This"], "as the words are chosen")
     }
 
+    func testItGivesItsAnswersOneAfterTheOtherAndTheLastOneStays() {
+        let ends = ["lost", "signed_out", "not_allowed", "smaller", "empty"].map { answer in
+            var home = InventedHome(answers: ["usual", answer])
+            for _ in 1...2 { home.isAsked() }
+            return "\(home.shown.state.rawValue) \(home.names?.rooms.count ?? 0)"
+        }
+        XCTAssertEqual(ends, ["lost 6", "signed_out 6", "not_allowed 6", "good 5", "good 0"])
+    }
+
     func testOnlyWhatIsSureHasLight() throws {
         let (usual, many) = (try screen("usual"), try screen("many"))
         XCTAssertEqual(usual.rooms.map(usual.light(of:)), [72, 85, 0, 100, 0, 0, 30])
@@ -39,22 +48,27 @@ final class InventedHomeTests: XCTestCase {
     func testLampWhoseLightIsNotKnownIsDrawnAsOnAndNotAsDark() throws {
         let screen = try screen("long")
         XCTAssertEqual(screen.light(of: screen.rooms[0].things[0]), 100)
+        XCTAssertEqual([screen.rooms[0].name, screen.rooms[0].things[0].name].map(\.count), [60, 60])
     }
 
-    func testLostHomeHasNoLightAlsoWhenItsThingsStillSayThatTheyAreNew() throws {
+    func testLostHomeIsNeverTakenForNewAlsoWhenItsThingsSayThatTheyAreNew() throws {
         for answer in ["usual", "many"] {
-            let screen = try screen(answer, .lost)
-            XCTAssertEqual(screen.rooms.flatMap(\.things).contains(where: \.sure), answer == "usual")
-            XCTAssertNil(screen.rooms.compactMap(screen.light(of:)).first)
-            XCTAssertNil(screen.rooms.flatMap(\.things).compactMap(screen.light(of:)).first)
+            let (screen, lost) = (try screen(answer, as: .lost), try screen(answer, "lost"))
+            XCTAssertEqual("\(screen)", "\(lost)", "every word, every number and what is sure")
+            XCTAssertEqual(screen.underline, "")
+            XCTAssertTrue(screen.rooms.compactMap(screen.light(of:)).isEmpty)
+            XCTAssertTrue(screen.rooms.flatMap(\.things).compactMap(screen.light(of:)).isEmpty)
         }
+        XCTAssertEqual(try screen("usual", as: .lost).rooms[0].things.map(\.sentence),
+                       ["Az önce açıktı.", "Az önce açıktı.", "Az önce kapalıydı.", "Az önce açıktı."])
     }
 
     func testColorsAreTheOnesInThePicturesOfThePanel() {
-        let colors = [.ground, .ink, .soft, .lamp, .bar] + [0, 18, 38, 72].map { HomeColor.card(light: $0).behind }
+        let cards = [nil, 0, 18, 38, 72].map(HomeColor.card)
+        let colors = [cards[0].text, cards[1].text, .lamp, .bar] + cards.map(\.behind)
         let numbers = colors.flatMap { [$0.day, $0.night] }.map { $0.map { String(format: "%02X", Int($0.rounded())) }.joined() }
-        XCTAssertEqual(numbers.joined(separator: " "), "E9EFEB 0D1411 16211B EDF3EE 4C5E54 A3B5AA F2A93B FFC56B B86F0C FFC56B "
-            + "FFFFFF 19231E FCEED9 46422D FCE9CD 534C32 FAE0B9 6B5D39")
+        XCTAssertEqual(numbers.joined(separator: " "), "4C5E54 A3B5AA 16211B EDF3EE F2A93B FFC56B B86F0C FFC56B "
+            + "E9EFEB 0D1411 FFFFFF 19231E FCEED9 46422D FCE9CD 534C32 FAE0B9 6B5D39")
     }
 
     func testEveryTextHasAContrastOfAtLeastFourAndAHalfToOne() {

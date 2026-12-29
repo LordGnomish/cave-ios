@@ -73,14 +73,9 @@ struct HomeView: View {
     /// As many tiles beside each other as fit, but at most three. The tiles of one row are equally high.
     private func tiles(in width: CGFloat) -> some View {
         let columns = min(3, max(1, Int(width / (tileWidth + 12))))
-        return VStack(spacing: 12) {
+        return Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             ForEach(Array(stride(from: 0, to: screen.rooms.count, by: columns)), id: \.self) { first in
-                HStack(spacing: 12) {
-                    ForEach(first..<first + columns, id: \.self) { place in
-                        if place < screen.rooms.count { tile(screen.rooms[place]) } else { Color.clear }
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
+                GridRow { ForEach(screen.rooms.dropFirst(first).prefix(columns), id: \.id) { tile($0) } }
             }
         }
     }

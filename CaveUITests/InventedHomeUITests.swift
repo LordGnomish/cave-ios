@@ -1,7 +1,6 @@
 import CryptoKit
 import UIKit
 import XCTest
-import notify
 
 /// Looks at the invented home on the screen, as somebody does who uses the app. What has to stand there comes from the same
 /// code as in the app. That code has tests of its own, in InventedHomeTests.swift.
@@ -12,7 +11,7 @@ final class InventedHomeUITests: XCTestCase {
     private let isPad = UIDevice.current.userInterfaceIdiom == .pad
     private var home = InventedHome(answers: [])
     private var words: HomeWords!
-    private var screen: HomeScreen { HomeScreen(home.shown, names: home.names, words: words) }
+    private var screen: HomeScreen { HomeScreen(counting: home.shown, names: home.names, words: words) }
     /// The last answer of the home, the language, the size of the letters, and how the name of the open room begins.
     private var (answer, language, size) = ("", "", "")
     private var room: String?
@@ -31,7 +30,8 @@ final class InventedHomeUITests: XCTestCase {
         try start(answers, "tr", size, isPad ? .landscapeLeft : .portrait)
         if let room { try go(to: room) }
         for answer in answers.dropFirst() {
-            notify_post("cave.next-answer")
+            device.press(.home)
+            app.activate()
             home.isAsked()
             self.answer = answer
             try look()
@@ -91,7 +91,6 @@ final class InventedHomeUITests: XCTestCase {
         (name == nil && !isBeside ? app.navigationBars.buttons : app.buttons.matching(label)).firstMatch.tap()
         room = name
         try look()
-        if name != nil { print(app.debugDescription) }
     }
 
     /// Texts with the light of their card. What is no card has the light -1.

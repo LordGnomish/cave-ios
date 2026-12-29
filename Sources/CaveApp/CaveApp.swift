@@ -1,6 +1,5 @@
 import Foundation
 import SwiftUI
-import notify
 
 @main
 struct CaveApp: App {
@@ -8,25 +7,23 @@ struct CaveApp: App {
         .flatMap { try? Data(contentsOf: $0) }
         .flatMap { HomeWords([UInt8]($0), languages: Locale.preferredLanguages) }
 
-    /// There is no line to a real home yet. A test gives other answers, and says when the next one comes.
+    /// There is no line to a real home yet. The invented one answers again when the app was away. A test says what.
     @State private var home = InventedHome(answers: UserDefaults.standard.stringArray(forKey: "answers") ?? [])
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
             if CommandLine.arguments.contains("-fixtures") {
                 FixtureBrowser()
             } else if let words = Self.words {
-                HomeView(screen: HomeScreen(home.shown, names: home.names, words: words),
+                HomeView(screen: HomeScreen(counting: home.shown, names: home.names, words: words),
                          invented: InventedHome.sentence(in: Locale.preferredLanguages))
-                    .task {
-                        var token: Int32 = 0
-                        notify_register_dispatch("cave.next-answer", &token, .main) { _ in home.isAsked() }
-                    }
             } else {
                 // Without its words the app has none of its own. So it takes a sentence of the system.
                 ContentUnavailableView(CocoaError(.fileReadCorruptFile).localizedDescription, systemImage: "exclamationmark.triangle")
             }
         }
+        .onChange(of: phase) { if phase == .background { home.isAsked() } }
     }
 }
 

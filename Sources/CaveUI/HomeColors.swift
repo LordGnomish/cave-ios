@@ -21,15 +21,23 @@ struct HomeColor {
     }
 }
 
-/// Whoever draws a light asks here, and never looks into a lamp by himself.
+/// Every word and every light of the screen goes through here.
 extension HomeScreen {
-    /// Nil if nobody knows it for sure. While there is a notice that is so for all things, whatever they say.
-    func light(of thing: Row) -> Int? { notice == nil && thing.sure ? thing.level : nil }
+    /// The one place that says if something is new. Only in a good home it can be. In any other one every thing is old,
+    /// whatever it says. So nobody speaks of it as of now, and it has no light.
+    init(counting shown: (state: HomeClient.State, things: [HomeThing]), names: HomeNames?, words: HomeWords) {
+        var things = shown.things
+        for place in things.indices where shown.state != .good && things[place].standing == .new { things[place].standing = .old }
+        self.init((shown.state, things), names: names, words: words)
+    }
+
+    /// Nil if nobody knows it for sure.
+    func light(of thing: Row) -> Int? { thing.sure ? thing.level : nil }
 
     /// The light of a tile, as in the panel. One lamp that is sure is enough. In a room without lamps the air has to do.
     func light(of room: Room) -> Int? {
         let lamps = room.things.filter { $0.kind == .lamp }
-        let isSure = lamps.isEmpty ? notice == nil && room.air != nil : lamps.contains { light(of: $0) != nil }
+        let isSure = lamps.isEmpty ? notice == nil && room.air != nil : lamps.contains(where: \.sure)
         return isSure ? room.brightness : nil
     }
 }
