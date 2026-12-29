@@ -40,10 +40,10 @@ struct StrictJSON {
         guard level <= 100 else { throw Refused() }
         skipSpace()
         defer { skipSpace() }
+        if skip("{") { return .object(try object(level: level)) }
+        if skip("[") { return .list(try list(level: level)) }
+        if skip("\"") { return .text(try text()) }
         switch here {
-        case "{": return .object(try object(level: level))
-        case "[": return .list(try list(level: level))
-        case "\"": return .text(try text())
         case "t": return try expect("true", for: .bool(true))
         case "f": return try expect("false", for: .bool(false))
         case "n": return try expect("null")
@@ -53,7 +53,6 @@ struct StrictJSON {
 
     private mutating func object(level: Int) throws -> [String: JSON] {
         var object: [String: JSON] = [:]
-        try expect("{")
         skipSpace()
         while !skip("}") {
             if !object.isEmpty { try expect(",") }
@@ -67,7 +66,6 @@ struct StrictJSON {
 
     private mutating func list(level: Int) throws -> [JSON] {
         var list: [JSON] = []
-        try expect("[")
         skipSpace()
         while !skip("]") {
             if !list.isEmpty { try expect(",") }
@@ -78,7 +76,6 @@ struct StrictJSON {
 
     private mutating func text() throws -> String {
         var characters: [UInt8] = []
-        try expect("\"")
         while !skip("\"") {
             if skip("\\") {
                 characters += try escapedCharacter().utf8
@@ -140,9 +137,7 @@ struct StrictJSON {
         guard position > start else { throw Refused() }
     }
 
-    private mutating func skipSpace() {
-        while skip(" ") || skip("\n") || skip("\r") || skip("\t") {}
-    }
+    private mutating func skipSpace() { while skip(" ") || skip("\n") || skip("\r") || skip("\t") {} }
 
     /// The byte that stands here, as a character. Nil at the end.
     private var here: Unicode.Scalar? { position < bytes.count ? Unicode.Scalar(bytes[position]) : nil }

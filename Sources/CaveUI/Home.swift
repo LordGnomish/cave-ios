@@ -2,7 +2,6 @@ import Foundation
 
 // The rules for a client of the home. contracts/home-2.md has them in words, and home-2.json has examples.
 
-/// What came back for a question.
 enum HomeAnswer {
     /// The type is the header Content-Type, as it came.
     case response(status: Int, type: String?, bytes: [UInt8])
@@ -13,9 +12,8 @@ enum HomeAnswer {
     /// What a no says about the session. Nil if this is not a no.
     fileprivate var no: HomeClient.State? {
         switch self {
-        case .sentSomewhereElse, .response(status: 401, _, _): .signedOut
-        // These also send the client somewhere else.
-        case .response(status: 301...303, _, _), .response(status: 307...308, _, _): .signedOut
+        case .sentSomewhereElse, .response(status: 301...303, _, _), .response(status: 307...308, _, _): .signedOut
+        case .response(status: 401, _, _): .signedOut
         case .response(status: 403, _, _): .notAllowed
         case .response(status: 200, let type, _): Self.plain(type) == "text/html" ? .signedOut : nil
         default: nil
@@ -23,16 +21,18 @@ enum HomeAnswer {
     }
 
     /// Nil if this is not a right answer to this question, or if other names stand on top of it.
-    fileprivate func read(_ names: Set<String>, site: String, ask: String) -> JSON? {
+    fileprivate func read(_ names: Set<String>, site: String, ask: String) -> (top: JSON, things: [JSON])? {
         guard case .response(status: 200, let type, let bytes) = self,
               Self.plain(type) == "application/json",
-              let answer = StrictJSON.read(bytes),
-              answer.has(names),
-              answer["contract"].text == "cave-home-2",
-              answer["site"].isID, answer["site"].text == site,
-              answer["ask"].isAsk, answer["ask"].text == ask
+              let top = StrictJSON.read(bytes),
+              top.hasOnly(names),
+              top["contract"].text == "cave-home-2",
+              top["site"].isID, top["site"].text == site,
+              top["ask"].isAsk, top["ask"].text == ask,
+              let things = top["things"].parts(most: 256),
+              things.allSatisfy({ $0["room"].isID && $0["kind"].isWord })
         else { return nil }
-        return answer
+        return (top, things)
     }
 
     private static func plain(_ type: String?) -> String? {
@@ -59,6 +59,7 @@ private extension JSON {
         return text.range(of: form, options: [.regularExpression, .anchored]) == text.startIndex..<text.endIndex
     }
 
+    func hasOnly(_ names: Set<String>) -> Bool { object.map { Set($0.keys) } == names }
     func isWhole(_ limits: ClosedRange<Double>) -> Bool { number.map { $0 == $0.rounded() && limits.contains($0) } == true }
 
     /// True for null, for a number inside of the limits, and without limits for true and false.
@@ -66,9 +67,6 @@ private extension JSON {
         if case .bool = self { return limits == nil }
         return self == .null || number.map { limits?.contains($0) == true } == true
     }
-
-    /// An object with these names and no others.
-    func has(_ names: Set<String>) -> Bool { object.map { Set($0.keys) } == names }
 
     /// An object with at most 32 values, and none of them is a list, an object or a long text.
     var hasSingleValues: Bool {
@@ -89,9 +87,8 @@ private extension JSON {
 
     /// A thing in an answer with values. If a room was asked for, it is in this one.
     func isThing(in asked: JSON) -> Bool {
-        guard has(["id", "room", "kind", "age", "holds", "values", "why"]),
-              self["room"].isID, asked == .null || asked == self["room"],
-              self["kind"].isWord,
+        guard hasOnly(["id", "room", "kind", "age", "holds", "values", "why"]),
+              asked == .null || asked == self["room"],
               self["why"] == .null || self["why"].isWord
         else { return false }
         if self["values"] == .null { return self["age"] == .null && self["holds"] == .null && self["why"] != .null }
@@ -106,9 +103,8 @@ private extension JSON {
 
     /// A thing in an answer with names. A lamp says its lowest brightness and its smallest step, or null for both.
     func isNamedThing(in rooms: [JSON]) -> Bool {
-        guard has(["id", "room", "kind", "name", "can"]),
+        guard hasOnly(["id", "room", "kind", "name", "can"]),
               rooms.contains(where: { $0["id"] == self["room"] }),
-              self["kind"].isWord,
               self["name"].isName,
               self["can"].hasSingleValues
         else { return false }
@@ -118,18 +114,16 @@ private extension JSON {
     }
 }
 
-/// How the rooms and the things are called.
 struct HomeNames {
     private let answer: JSON
 
     init?(_ answer: HomeAnswer, site: String, ask: String) {
-        guard let answer = answer.read(["contract", "site", "ask", "rooms", "things"], site: site, ask: ask),
-              let rooms = answer["rooms"].parts(most: 64),
-              let things = answer["things"].parts(most: 256),
-              rooms.allSatisfy({ $0.has(["id", "name"]) && $0["name"].isName }),
+        guard let (top, things) = answer.read(["contract", "site", "ask", "rooms", "things"], site: site, ask: ask),
+              let rooms = top["rooms"].parts(most: 64),
+              rooms.allSatisfy({ $0.hasOnly(["id", "name"]) && $0["name"].isName }),
               things.allSatisfy({ $0.isNamedThing(in: rooms) })
         else { return nil }
-        self.answer = answer
+        self.answer = top
     }
 
     /// A name belongs to a thing only when the id, the room and the kind are all the same.
@@ -184,7 +178,8 @@ struct HomeClient {
     private let site: String
     private let room: JSON
     private var state = State.nothing
-    /// The questions that have no end yet, and when they went out. At most one is open. The others were given up.
+    private var isOver: Bool { state == .signedOut || state == .notAllowed }
+    /// The questions that have no end yet, and when they went out. At most the last one is open. The others were given up.
     private var asked: [String: HomeTime] = [:]
     private var open: String?
     private var last: (things: [JSON], sent: HomeTime, gone: Double)?
@@ -193,8 +188,6 @@ struct HomeClient {
         self.site = site
         self.room = room.map(JSON.text) ?? .null
     }
-
-    private var isOver: Bool { state == .signedOut || state == .notAllowed }
 
     /// A question goes out, and the one before is given up. Each one needs its end in hears, also one that was given up.
     /// False: it must not go out. The client is over, 16 have no end yet, or the word is not new or not in the right form.
@@ -216,11 +209,9 @@ struct HomeClient {
         guard let sent = asked.removeValue(forKey: word) else { return }
         hearsElsewhere(answer)
         guard open == word else { return }
-        open = nil
         state = last == nil ? .nothing : .lost
-        guard let answer = answer.read(["contract", "site", "room", "ask", "things"], site: site, ask: word),
-              answer["room"] == room,
-              let things = answer["things"].parts(most: 256),
+        guard let (top, things) = answer.read(["contract", "site", "room", "ask", "things"], site: site, ask: word),
+              top["room"] == room,
               things.allSatisfy({ $0.isThing(in: room) })
         else { return }
         last = (things, sent, 0)
