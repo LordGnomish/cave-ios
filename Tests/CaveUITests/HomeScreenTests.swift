@@ -48,6 +48,15 @@ final class HomeScreenTests: XCTestCase {
         }
     }
 
+    func testPlaceIsFilledAlsoWhenAnAccentStandsBehindItsBrace() throws {
+        let text = String(decoding: wordsFile, as: UTF8.self).replacingOccurrences(of: "{n}%", with: "{n}\u{301}{n}\\r\\n")
+        let words = try XCTUnwrap(HomeWords(Array(text.utf8), languages: ["en"]))
+        var lamp = try thing("lamp")
+        (lamp.standing, lamp.age, lamp.values) = (.new, 1, ["on": .bool(true), "brightness": .number(5)])
+        let said = HomeScreen((.good, [lamp]), names: nil, words: words).rooms.first?.things.first?.sentence
+        XCTAssertEqual(said.map { Array($0.utf8) }, Array("5\u{301}5\r\n".utf8))
+    }
+
     /// The examples with other names. Where the old name came out, the new one has to come out now.
     private func examples(calling one: String, _ other: String) -> JSON {
         var text = String(decoding: examplesFile, as: UTF8.self)
