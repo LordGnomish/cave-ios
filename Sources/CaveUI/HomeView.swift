@@ -85,17 +85,16 @@ struct HomeView: View {
             card(room.name, room.sentence, light: screen.light(of: room)) {
                 if let air = room.air { Text(air) }
                 Spacer(minLength: 12)
-                bars(room.things.filter { $0.kind == .lamp })
+                bars(screen.bars(of: room))
             }
             .frame(minHeight: 158)
         }
     }
 
-    private func bars(_ lamps: [HomeScreen.Row]) -> some View {
+    private func bars(_ lights: [Int?]) -> some View {
         let column = GridItem(.adaptive(minimum: barWidth, maximum: barWidth), spacing: 5, alignment: .bottom)
         return LazyVGrid(columns: [column], alignment: .leading, spacing: 5) {
-            ForEach(lamps, id: \.id) { lamp in
-                let light = screen.light(of: lamp)
+            ForEach(Array(lights.enumerated()), id: \.offset) { _, light in
                 Group {
                     if let light { Capsule().fill(light > 0 ? HomeColor.bar : .ink).opacity(light > 0 ? 1 : 0.35) }
                     else { Capsule().strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 1.5])) }

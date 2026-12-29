@@ -11,8 +11,7 @@ final class InventedHomeUITests: XCTestCase {
     private var words: HomeWords!
     private var screen: HomeScreen { HomeScreen(home.shown, names: home.names, words: words) }
     /// The last answer of the home, the language, the size of the letters, and how the name of the open room begins.
-    private var (answer, language, size) = ("", "", "")
-    private var room: String?
+    private var (answer, language, size, room) = ("", "", "", nil as String?)
     private var isBeside: Bool { isPad && device.orientation.isLandscape }
     private var endOfTheClock: CGFloat { isPad ? 32 : 62 }
 
@@ -93,13 +92,9 @@ final class InventedHomeUITests: XCTestCase {
         picture.lifetime = .keepAlways
         add(picture)
         XCTAssertNil(wrong)
-        // If the clock hides half of a tile, the system compares the tile with the ground there, and not with its text.
-        try app.performAccessibilityAudit { issue in
-            let isIgnored = issue.auditType == .contrast && (issue.element?.frame.minY ?? .infinity) < self.endOfTheClock
-            let what = "\(issue.auditType.rawValue) \(issue.compactDescription) | \(issue.detailedDescription) | \(issue.element?.label ?? "none")"
-            XCTContext.runActivity(named: "DIAG \(name) | \(what) | \(issue.element?.frame ?? .zero) | ignored \(isIgnored)") { _ in }
-            return isIgnored
-        }
+        // The system measures a wrong contrast for a text that is scrolled away. So the page goes to its top first.
+        while try read(app.snapshot())[0].frame.minY < endOfTheClock, Date.now < end { app.swipeDown(velocity: .fast) }
+        try app.performAccessibilityAudit()
     }
 
     /// The screen says these texts in this order, and nothing else. None of them leaves it at its sides, lies on another one

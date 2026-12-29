@@ -22,11 +22,12 @@ struct HomeColor: Sendable {
 /// Whoever draws a light asks here, and never looks into a lamp by himself. Nil is a light that nobody knows for sure.
 extension HomeScreen {
     func light(of thing: Row) -> Int? { thing.sure ? thing.level : nil }
+    func bars(of room: Room) -> [Int?] { room.things.filter { $0.kind == .lamp }.map(light) }
 
     /// The light of a tile, as in the panel. One lamp that is sure is enough. In a room without lamps the air has to do.
     func light(of room: Room) -> Int? {
-        let lamps = room.things.filter { $0.kind == .lamp }
-        let isSure = lamps.isEmpty ? notice == nil && room.air != nil : lamps.contains(where: \.sure)
+        let bars = self.bars(of: room)
+        let isSure = bars.isEmpty ? notice == nil && room.air != nil : bars.contains { $0 != nil }
         return isSure ? room.brightness : nil
     }
 }

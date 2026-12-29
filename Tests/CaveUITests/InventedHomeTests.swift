@@ -38,7 +38,7 @@ final class InventedHomeTests: XCTestCase {
     func testOnlyWhatIsSureHasLight() throws {
         let (usual, many) = (try screen("usual"), try screen("many"))
         XCTAssertEqual(usual.rooms.map(usual.light(of:)), [72, 85, 0, 100, 0, 0, 30])
-        XCTAssertEqual(usual.rooms[2].things.map(usual.light(of:)), [0, 0, nil])
+        XCTAssertEqual(usual.rooms.map(usual.bars), [[72, 38, 0, 18], [0, 85], [0, 0, nil], [100, 60], [0, 0], [0], [30]])
         XCTAssertEqual(many.rooms.map(many.light(of:)), [0] + Array(repeating: nil, count: 63), "air, a silent lamp, nothing")
     }
 
