@@ -14,6 +14,8 @@ final class InventedHomeUITests: XCTestCase {
     private var (answer, language, size, room) = ("", "", "", nil as String?)
     private var isBeside: Bool { isPad && device.orientation.isLandscape }
     private var endOfTheClock: CGFloat { isPad ? 32 : 62 }
+    /// How often all tests together took a picture of the same state. From the second one on, this number is part of its name.
+    private static var taken: [String: Int] = [:]
 
     func testHomeWithoutARoom() throws { try goThrough(["empty"]) }
     func testRoomWithoutAThingAnd64Rooms() throws { try goThrough(["many"], with: "Oda 64") }
@@ -87,12 +89,17 @@ final class InventedHomeUITests: XCTestCase {
         var wrong: String?
         repeat { wrong = try autoreleasepool { try whatIsWrong(right) } } while wrong != nil && Date.now < end
         let how = [device.appearance == .dark ? "night" : "day", device.orientation.isLandscape ? "lying" : "standing"]
-        let name = "\(isPad ? "ipad" : "iphone")-\(answer)-\(language)\(size)-\(how[0])-\(how[1])-\(room == nil ? "tiles" : "room")"
+        let state = "\(isPad ? "ipad" : "iphone")-\(answer)-\(language)\(size)-\(how[0])-\(how[1])-\(room == nil ? "tiles" : "room")"
+        let times = Self.taken[state, default: 0] + 1
+        Self.taken[state] = times
+        let name = times == 1 ? state : "\(state)-\(times)"
         let picture = XCTAttachment(uniformTypeIdentifier: "public.png", name: name, payload: XCUIScreen.main.screenshot().pngRepresentation)
         picture.lifetime = .keepAlways
         add(picture)
         XCTAssertNil(wrong)
-        // The system measures a wrong contrast for a text that is scrolled away. So the page goes to its top first.
+        // The system said "Contrast failed" for a card that was scrolled away and has 14.4 to 1 in its own picture, so the page
+        // goes to its top first. The contrast of what is further down is held by testColorsAreTheOnesInThePicturesOfThePanel
+        // and testEveryTextHasAContrastOfAtLeastFourAndAHalfToOne, which counts it for every light.
         while try read(app.snapshot())[0].frame.minY < endOfTheClock, Date.now < end { app.swipeDown(velocity: .fast) }
         try app.performAccessibilityAudit()
     }
