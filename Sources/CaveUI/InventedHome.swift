@@ -1,11 +1,9 @@
-/// An invented home, to look at the app without a real one. What it answers goes the way of a real answer: bytes go in,
-/// and out comes what may be shown.
+/// An invented home, like the one of the panel. It goes the way of a real answer: bytes in, and out comes what may be shown.
 struct InventedHome {
     /// What has no name is new, and the names do not know it yet. The values are written as in contracts/home-2.md.
     private typealias Thing = (kind: String, name: String?, values: String, isSilent: Bool)
     private typealias Room = (name: String, things: [Thing])
 
-    /// The same six rooms as in the panel.
     private static let usual: [Room] = [
         ("Salon", [lamp("Tavan", 72), lamp("Köşe", 38), lamp("Kitaplık", 0), lamp("Pencere", 18), air(21.5, 44, "612")]),
         ("Mutfak", [lamp("Tavan", 0), lamp("Tezgâh", 85), lamp(nil, 30), air(20.8, 48)]),
@@ -32,7 +30,7 @@ struct InventedHome {
     private var answers: [String]
 
     /// These answers come one after the other, and the last one stays. All but the usual one are there for the tests.
-    init(answers: [String] = ["usual"]) {
+    init(answers: [String]) {
         self.answers = answers
         isAsked()
     }
@@ -53,7 +51,6 @@ struct InventedHome {
         }
     }
 
-    /// Both answers, the one with the values and the one with the names.
     private mutating func hears(_ house: [Room]) {
         var (rooms, said, named) = ([String](), [String](), [String]())
         for room in house {

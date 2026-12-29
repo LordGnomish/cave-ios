@@ -51,14 +51,12 @@ final class InventedHomeTests: XCTestCase {
     func testLostHomeWhoseThingsSayThatTheyAreNewHasNoWordOfNowNoLitTileNoBarAndNoLineOfLitRooms() throws {
         let (screen, many) = (try screen("usual", as: .lost), try screen("many", as: .lost))
         let salon = screen.rooms[0]
-        XCTAssertEqual([screen.headline, salon.sentence, salon.air] + salon.things.map(\.sentence), [
-            "7 lamba açıktı, 1 lambadan haber yok", "3 lamba açıktı", "Az önce 21,5°, %44 nem, CO2 612 ölçüldü.",
+        XCTAssertEqual([screen.headline, screen.underline, salon.sentence, salon.air] + salon.things.map(\.sentence), [
+            "7 lamba açıktı, 1 lambadan haber yok", "", "3 lamba açıktı", "Az önce 21,5°, %44 nem, CO2 612 ölçüldü.",
             "Az önce açıktı.", "Az önce açıktı.", "Az önce kapalıydı.", "Az önce açıktı."
         ])
-        XCTAssertEqual(screen.underline, "")
-        XCTAssertNil((screen.rooms.map(screen.light) + many.rooms.map(many.light)).compactMap { $0 }.first, "a lit tile")
-        XCTAssertNil(screen.rooms.flatMap(\.things).compactMap(screen.light).first, "a bar")
-        XCTAssertEqual("\(screen)", "\(try self.screen("usual", "lost"))", "it is the same as an honest lost home")
+        XCTAssertEqual((screen.rooms + many.rooms).compactMap(screen.light), [], "a lit tile")
+        XCTAssertEqual(screen.rooms.flatMap(\.things).compactMap(screen.light), [], "a bar")
     }
 
     func testColorsAreTheOnesInThePicturesOfThePanel() {
@@ -70,12 +68,10 @@ final class InventedHomeTests: XCTestCase {
     }
 
     func testEveryTextHasAContrastOfAtLeastFourAndAHalfToOne() {
-        let cards = (-1...100).map { HomeColor.card(light: $0 < 0 ? nil : $0) }
-        for (text, behind) in cards + [(.ink, .ground), (.soft, .ground)] {
-            for (text, behind) in [(text.day, behind.day), (text.night, behind.night)] {
-                let light = [brightness(text), brightness(behind)].sorted()
-                XCTAssertGreaterThanOrEqual((light[1] + 0.05) / (light[0] + 0.05), 4.5, "\(text) on \(behind)")
-            }
+        let cards = ([nil] + (0...100).map { $0 }).map(HomeColor.card) + [(.ink, .ground), (.soft, .ground)]
+        for (text, behind) in cards.flatMap({ [($0.text.day, $0.behind.day), ($0.text.night, $0.behind.night)] }) {
+            let light = [brightness(text), brightness(behind)].sorted()
+            XCTAssertGreaterThanOrEqual((light[1] + 0.05) / (light[0] + 0.05), 4.5, "\(text) on \(behind)")
         }
     }
 

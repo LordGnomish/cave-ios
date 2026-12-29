@@ -1,5 +1,5 @@
 /// A color of the screen of a home, by day and by night. All of them stand here, and they are the ones of the panel.
-struct HomeColor {
+struct HomeColor: Sendable {
     /// Red, green and blue, each from 0 to 255.
     let day, night: [Double]
 
@@ -11,8 +11,7 @@ struct HomeColor {
     /// The small bars lie on a warm tile. By day they are darker, so that one can see them there.
     static let bar = HomeColor(day: [0xB8, 0x6F, 0x0C], night: [0xFF, 0xC5, 0x6B])
 
-    /// The text on a card, and what lies behind it. The brighter the light, the warmer the card. Without a light nobody
-    /// knows how it is. Then the ink is softer, and one sees the ground.
+    /// The text on a card, and what lies behind it. The light is nil if nobody knows it. Then one sees the ground.
     static func card(light: Int?) -> (text: HomeColor, behind: HomeColor) {
         guard let light else { return (soft, ground) }
         let share = light > 0 ? 0.14 + 0.003 * Double(light) : 0
@@ -21,9 +20,8 @@ struct HomeColor {
     }
 }
 
-/// Whoever draws a light asks here, and never looks into a lamp by himself.
+/// Whoever draws a light asks here, and never looks into a lamp by himself. Nil is a light that nobody knows for sure.
 extension HomeScreen {
-    /// Nil if nobody knows it for sure.
     func light(of thing: Row) -> Int? { thing.sure ? thing.level : nil }
 
     /// The light of a tile, as in the panel. One lamp that is sure is enough. In a room without lamps the air has to do.
@@ -33,14 +31,3 @@ extension HomeScreen {
         return isSure ? room.brightness : nil
     }
 }
-
-#if canImport(SwiftUI)
-import SwiftUI
-
-extension HomeColor: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> Color {
-        let parts = (environment.colorScheme == .dark ? night : day).map { $0 / 255 }
-        return Color(red: parts[0], green: parts[1], blue: parts[2])
-    }
-}
-#endif

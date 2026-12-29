@@ -8,9 +8,7 @@ Native SwiftUI iPhone and iPad client for Cave's local-first smart-home and ener
 
 ## What the app shows now
 
-It opens with a home: how many lamps are on, and a tile for each room with its light and its air. A tap on a tile opens the room with its lamps, on an iPhone as a page of its own, and on a wide iPad beside the tiles. It speaks English and Turkish, follows day and night, and works with every size of letters. What is old or not known has a dashed frame and no light.
-
-**This home is invented, and the app says so on top.** The app cannot ask a real home yet, nobody can sign in, and it switches nothing. Started with the word `-fixtures`, it shows the older page with seven examples.
+It opens with a home: how many lamps are on, and a tile for each room with its light and its air. A tap on a tile opens the room with its lamps, on an iPhone as a page of its own, and on a wide iPad beside the tiles. What is old or not known has a dashed frame and no light. The app speaks English and Turkish, follows day and night, and works with every size of letters. **This home is invented, and the app says so on top.** It cannot ask a real home yet, nobody can sign in, and it switches nothing. Started with the word `-fixtures`, it shows the older page with seven examples. The workflow looks at every page on an iPhone and on an iPad, and keeps the pictures for 14 days.
 
 ## Run the demo
 
@@ -20,7 +18,7 @@ Use macOS with Xcode and an installed iOS simulator. The reusable Swift package 
 open Cave.xcodeproj
 ````
 
-Select scheme **Cave**, choose an iPhone or iPad simulator, then Product > Run. No real device credentials are required. To run on a physical iPhone, the owner must configure Apple signing and a trusted paired device; do not distribute unsigned CI builds as installable apps.
+Select scheme **Cave**, choose an iPhone simulator, then Product > Run. No real device credentials are required. To run on a physical iPhone, the owner must configure Apple signing and a trusted paired device; do not distribute unsigned CI builds as installable apps.
 
 ## Build and test
 
@@ -32,7 +30,7 @@ xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug \
   -derivedDataPath /tmp/cave-demo CODE_SIGNING_ALLOWED=NO build
 ````
 
-The [actual CI workflow](.github/workflows/research-ios.yml) also installs and launches the built app in a simulator, looks at every page on an iPhone and on an iPad, and keeps the pictures for 14 days. The draft PR additionally regenerates pinned native Blood fixture bytes on x86-64 Linux, compares them with the client bundle, and builds an unsigned arm64 iOS candidate. CI success is not a signed deployment or live-control proof.
+The [actual CI workflow](.github/workflows/research-ios.yml) also installs and launches the built app in a simulator, then runs the UI fixture acceptance tests. The draft PR additionally regenerates pinned native Blood fixture bytes on x86-64 Linux, compares them with the client bundle, and builds an unsigned arm64 iOS candidate. CI success is not a signed deployment or live-control proof.
 
 ## Architecture
 

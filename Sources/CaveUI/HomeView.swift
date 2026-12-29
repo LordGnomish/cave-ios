@@ -8,9 +8,7 @@ struct HomeView: View {
 
     /// The room that is open. The group without a name has no id, and no id begins with a dash.
     @State private var openID: String?
-    // These grow with the letters: the least width of a tile, the width of a room beside the tiles, and of a small bar.
-    @ScaledMetric private var tileWidth = 132.0
-    @ScaledMetric private var roomWidth = 384.0
+    @ScaledMetric private var narrowestTile = 132.0
     @ScaledMetric private var barWidth = 9.0
 
     private var open: HomeScreen.Room? { screen.rooms.first { ($0.id ?? "-") == openID } }
@@ -20,21 +18,14 @@ struct HomeView: View {
         GeometryReader { space in
             // On a wide screen the open room stands beside the tiles. On all others it is a page of its own.
             let isWide = space.size.width >= 896
-            let beside = isWide && open != nil ? min(roomWidth, space.size.width / 2) : 0
+            let beside = isWide && open != nil ? 384.0 : 0
             HStack(spacing: 0) {
                 NavigationStack {
-                    page {
-                        top(hasHeadline: true)
-                        tiles(in: space.size.width - beside)
-                    }
-                    .navigationTitle(nameOfTheWayBack)
-                    .toolbar(.hidden, for: .automatic)
-                    .navigationDestination(item: isWide ? .constant(nil) : $openID) { _ in
-                        page {
-                            top(hasHeadline: false)
-                            room(hasArrow: false)
+                    page { top(hasHeadline: true); tiles(in: space.size.width - beside) }
+                        .navigationTitle(nameOfTheWayBack).toolbar(.hidden, for: .automatic)
+                        .navigationDestination(item: isWide ? .constant(nil) : $openID) { _ in
+                            page { top(hasHeadline: false); room(hasArrow: false) }
                         }
-                    }
                 }
                 if beside > 0 { page { room(hasArrow: true) }.frame(width: beside) }
             }
@@ -49,11 +40,9 @@ struct HomeView: View {
     private func page(@ViewBuilder _ parts: () -> some View) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20, content: parts)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .scenePadding()
+                .frame(maxWidth: .infinity, alignment: .leading).scenePadding()
         }
-        .font(.subheadline.weight(.semibold))
-        .fontDesign(.rounded)
+        .font(.subheadline.weight(.semibold)).fontDesign(.rounded).buttonStyle(.plain)
         .background(HomeColor.ground)
         // What is scrolled away does not shine through the clock of the device.
         .overlay(alignment: .top) { Rectangle().fill(HomeColor.ground).ignoresSafeArea(edges: .top).frame(height: 0) }
@@ -70,10 +59,9 @@ struct HomeView: View {
             HStack(spacing: 0) {
                 if hasArrow {
                     Button { openID = nil } label: {
-                        Image(systemName: "chevron.backward").font(.title2.weight(.semibold))
+                        Image(systemName: "chevron.backward").font(.title2.weight(.semibold)).accessibilityLabel(nameOfTheWayBack)
                             .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
                     }
-                    .buttonStyle(.plain).accessibilityLabel(nameOfTheWayBack)
                 }
                 Text(large).font(.largeTitle.weight(.heavy)).accessibilityAddTraits(.isHeader)
             }
@@ -84,7 +72,7 @@ struct HomeView: View {
 
     /// As many tiles beside each other as fit, but at most three. The tiles of one row are equally high.
     private func tiles(in width: CGFloat) -> some View {
-        let columns = min(3, max(1, Int(width / (tileWidth + 12))))
+        let columns = min(3, max(1, Int(width / (narrowestTile + 12))))
         return Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             ForEach(Array(stride(from: 0, to: screen.rooms.count, by: columns)), id: \.self) { first in
                 GridRow { ForEach(screen.rooms.dropFirst(first).prefix(columns), id: \.id) { tile($0) } }
@@ -101,7 +89,6 @@ struct HomeView: View {
             }
             .frame(minHeight: 158)
         }
-        .buttonStyle(.plain)
     }
 
     /// A small bar for each lamp, as high as it is bright. What is off is a dot, and what is not sure is a dotted ring.
@@ -120,7 +107,6 @@ struct HomeView: View {
         }
     }
 
-    /// Its name, its air, and a row for each thing. Beside the tiles it has an arrow that closes it, as in the panel.
     @ViewBuilder private func room(hasArrow: Bool) -> some View {
         if let open {
             heading(open.name, open.air ?? open.sentence, hasArrow: hasArrow)
@@ -139,8 +125,7 @@ struct HomeView: View {
     /// What is not sure has a dashed frame. Nobody has to know a color to see that.
     private func card(_ name: String?, _ text: String, light: Int?, hasHouse: Bool = false,
                       @ViewBuilder _ more: () -> some View) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 24)
-        let colors = HomeColor.card(light: light)
+        let (shape, colors) = (RoundedRectangle(cornerRadius: 24), HomeColor.card(light: light))
         return HStack(spacing: 12) {
             if hasHouse {
                 Image(systemName: "house").overlay { Image(systemName: "line.diagonal") }
@@ -158,5 +143,12 @@ struct HomeView: View {
         .background(colors.behind, in: shape)
         .overlay { if light == nil { shape.strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 2, dash: [6, 4])) } }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension HomeColor: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        let parts = (environment.colorScheme == .dark ? night : day).map { $0 / 255 }
+        return Color(red: parts[0], green: parts[1], blue: parts[2])
     }
 }

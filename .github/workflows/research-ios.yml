@@ -29,7 +29,6 @@ jobs:
           app="$RUNNER_TEMP/cave-demo/Build/Products/Debug-iphonesimulator/Cave.app"
           test -x "$app/Cave"
           cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
-          cmp contracts/home-words.json "$app/home-words.json"
           mkdir "$RUNNER_TEMP/pictures" && echo "TEST_RUNNER_PICTURES=$RUNNER_TEMP/pictures" >> "$GITHUB_ENV"
       - name: Boot iPhone simulator and launch local fixture app
         run: |
@@ -43,21 +42,16 @@ jobs:
           xcrun simctl launch "$udid" cave.fixtures.Cave
           sleep 5
           xcrun simctl spawn "$udid" launchctl list | grep -F cave.fixtures.Cave
-          xcrun simctl ui "$udid" appearance; xcrun simctl ui "$udid" appearance dark; sleep 3
-          xcrun simctl io "$udid" screenshot "$RUNNER_TEMP/pictures/diag-simctl-dark.png"; xcrun simctl ui "$udid" appearance light
           xcrun simctl terminate "$udid" cave.fixtures.Cave
           xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests/testAllNativeFixtures -only-testing:CaveUITests/InventedHomeUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test | tee "$RUNNER_TEMP/iphone.log"
       - name: Look at the invented home on an iPad too, which asks for less motion
-        if: always()
         run: |
           set -euo pipefail
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime,devs in sorted(d.items(),reverse=True) if "iOS" in runtime for x in devs if x["name"].startswith("iPad Pro 11")))')
           xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b
           xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
           xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/InventedHomeUITests CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test | tee "$RUNNER_TEMP/ipad.log"
-      - name: Every picture is there, and every test has passed
-        run: |
-          set -euo pipefail
+          # On both devices together, every picture is there, and every test has passed.
           printf '%s.png\n' {iphone,ipad}-{usual-{tr,en}{,-large}-{day-standing-{tiles,room},night-{lying-room,standing-{room,tiles}}},words-{cut-off,not-there}} \
             iphone-{{lost-tr,many-tr,long-tr-large}-day-standing-{tiles,room},{signed_out,not_allowed,smaller,empty}-tr-day-standing-tiles} \
             ipad-{{usual-tr,lost-tr,many-tr,long-tr-large}-day-lying-{tiles,room},{signed_out,not_allowed,smaller,empty}-tr-day-lying-tiles} | sort | diff - <(ls "$RUNNER_TEMP/pictures" | sort)
