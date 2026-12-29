@@ -12,8 +12,7 @@ final class HomeLineTests: XCTestCase {
     private func read(_ text: String) -> [Word] { read(bytes(text)) }
 
     func testEveryExampleAtEveryCutAndOneByteAtATime() {
-        let marked = [UInt8]([0xEF, 0xBB, 0xBF])
-            + bytes("event:here\ndata\n\n")
+        let marked = [UInt8]([0xEF, 0xBB, 0xBF]) + bytes("event:here\ndata\n\n")
             + bytes("event: elsewhere\ndata:x\n\n")
             + bytes("data:x\n\nevent: changed\n\n")
             + bytes("event: changed\ndata:\n\nevent: here")
@@ -21,7 +20,11 @@ final class HomeLineTests: XCTestCase {
             (bytes("event: changed\ndata: {\"rooms\":[\"room-1\"]}\n\n"), [.changed]),
             (bytes("event: here\rdata: {}\r\r"), [.here]),
             (bytes(": note\r\nid: 9\r\nevent: changed\r\ndata: one\r\ndata: two\r\nretry: 5\r\n\r\nevent: here\ndata:\n\n"), [.changed, .here]),
-            (marked, [.here, .changed])
+            (marked, [.here, .changed]),
+            ([0xEF] + bytes("event: changed\ndata\n\nevent: here\ndata\n\n"), [.here]),
+            ([0xEF] + bytes("xevent: changed\ndata\n\nevent: here\ndata\n\n"), [.here]),
+            ([0xEF, 0xBB] + bytes("event: changed\ndata\n\nevent: here\ndata\n\n"), [.here]),
+            ([0xEF, 0xBB] + bytes("xevent: changed\ndata\n\nevent: here\ndata\n\n"), [.here])
         ]
 
         for (example, expected) in examples {
@@ -52,10 +55,7 @@ final class HomeLineTests: XCTestCase {
         var reader = HomeLine()
         XCTAssertEqual(reader.hears([0xEF]), [])
         XCTAssertEqual(reader.hears([0xBB]), [])
-        XCTAssertEqual(
-            reader.hears([0xBF] + bytes("event: changed\ndata\n\n")),
-            [.changed]
-        )
+        XCTAssertEqual(reader.hears([0xBF] + bytes("event: changed\ndata\n\n")), [.changed])
 
         let middle = bytes("ev") + [0xEF, 0xBB, 0xBF]
             + bytes("ent: changed\ndata\n\n")
@@ -85,6 +85,8 @@ final class HomeLineTests: XCTestCase {
     func testDataFieldIsRequiredAndBareDataCounts() {
         XCTAssertEqual(read("event: changed\n\n"), [])
         XCTAssertEqual(read("event: changed\ndata\n\n"), [.changed])
+        XCTAssertEqual(read("event: changed\nid: 8\nretry: 100\n\n"), [])
+        XCTAssertEqual(read("event: changed\ndata\n\ndata\n\n"), [.changed])
     }
 
     func testCommentsIdAndRetryBetweenFieldsChangeNothing() {
@@ -103,6 +105,9 @@ final class HomeLineTests: XCTestCase {
         var broken = HomeLine()
         _ = broken.hears(longest + [120])
         XCTAssertTrue(broken.isBroken)
+        let keptLists = Mirror(reflecting: broken).children.compactMap { $0.value as? [UInt8] }
+        XCTAssertFalse(keptLists.isEmpty)
+        XCTAssertTrue(keptLists.allSatisfy { $0.isEmpty })
         XCTAssertEqual(broken.hears(event), [])
     }
 
@@ -118,6 +123,11 @@ final class HomeLineTests: XCTestCase {
         var broken = HomeLine()
         XCTAssertEqual(broken.hears(longerComment + [10] + ending), [])
         XCTAssertTrue(broken.isBroken)
+        var completed = HomeLine()
+        let flood = [UInt8](repeating: 120, count: 65_537)
+        XCTAssertEqual(completed.hears(ending + flood), [.changed])
+        XCTAssertTrue(completed.isBroken)
+        for byte in ending { XCTAssertEqual(completed.hears([byte]), []) }
     }
 
     func testAHundredThousandDataLinesWithoutAnEmptyLineBreakIt() {
@@ -134,8 +144,7 @@ final class HomeLineTests: XCTestCase {
         let zeroWord = bytes("event: chan") + [0] + bytes("ged\ndata\n\n")
         XCTAssertEqual(read(zeroWord), [])
 
-        let invalidData = bytes("event: here\ndata: ")
-            + [0xFF, 0xFE, 0x80] + bytes("\n\n")
+        let invalidData = bytes("event: here\ndata: ") + [0xFF, 0xFE, 0x80] + bytes("\n\n")
         XCTAssertEqual(read(invalidData), [.here])
     }
 
