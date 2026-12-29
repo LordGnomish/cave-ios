@@ -91,6 +91,7 @@ final class InventedHomeUITests: XCTestCase {
         (name == nil && !isBeside ? app.navigationBars.buttons : app.buttons.matching(label)).firstMatch.tap()
         room = name
         try look()
+        if name != nil { print(app.debugDescription) }
     }
 
     /// Texts with the light of their card. What is no card has the light -1.

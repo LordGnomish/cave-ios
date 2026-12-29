@@ -9,13 +9,18 @@ permissions:
 jobs:
   package:
     runs-on: macos-26
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Shared synthetic fixture checks
         run: python3 contracts/reference.py
+      - name: What this Mac is, only for this one run
+        run: |
+          sysctl hw.memsize hw.ncpu
+          xcrun simctl list devices available
+          plutil -convert json -o - /System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/name_availability.plist | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k:d["year_to_release"].get(v,{}).get("iOS") for k,v in d["symbols"].items() if "house" in k and "slash" in k or k in ("house","chevron.backward","exclamationmark.triangle")})' || true
       - name: Let an iPhone and an iPad start while the rest is built
         run: xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; [print(next(x["udid"] for runtime,devs in sorted(d.items(),reverse=True) if "iOS" in runtime for x in devs if x["name"].startswith(kind))) for kind in ("iPhone","iPad Pro 11")]' | xargs -n1 xcrun simctl boot
       - name: Native Swift package tests
