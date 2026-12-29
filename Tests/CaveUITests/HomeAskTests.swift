@@ -31,8 +31,7 @@ import XCTest
         phone.hearers[task.taskIdentifier] = { pieces.append($0) }
         phone.urlSession(phone.session, dataTask: task, didReceive: answer) { XCTAssertEqual($0, .allow) }
         phone.urlSession(phone.session, dataTask: task, didReceive: Data(count: 65_537))
-        phone.urlSession(phone.session, task: task, didCompleteWithError: nil)
-        phone.urlSession(phone.session, task: task, didCompleteWithError: CancellationError())
+        for error in [nil, CancellationError()] { phone.urlSession(phone.session, task: task, didCompleteWithError: error) }
         XCTAssertEqual(pieces, [.head(status: 302, type: "a/b"), .bytes([UInt8](repeating: 0, count: 65_536)), .bytes([0]), .end, .noNetwork])
     }
     func testAnAnswerThatIsOneByteTooLongAndOneThatNeverEnds() async {
@@ -52,10 +51,8 @@ import XCTest
         let phone = HomePhone()
         XCTAssertNil(phone.session.configuration.urlCache)
         XCTAssertNil(phone.session.configuration.httpCookieStorage)
-        XCTAssertNotNil(phone.newWord().wholeMatch(of: #/[0-9a-f]{32}/#))
-        XCTAssertNotEqual(phone.newWord(), phone.newWord())
-        let files = ["HomeAsk", "HomeWatch", "HomePhone"].map { TestHome.repository.appending(path: "Sources/CaveUI/\($0).swift") }
-        let code = files.map { try! String(contentsOf: $0, encoding: .utf8) }.joined()
+        XCTAssertEqual(Set((1...9).map { _ in phone.newWord() }.filter { $0.wholeMatch(of: #/[0-9a-f]{32}/#) != nil }).count, 9)
+        let code = ["Ask", "Watch", "Phone"].map { String(decoding: TestHome.read("Sources/CaveUI/Home\($0).swift"), as: UTF8.self) }.joined()
         XCTAssertFalse(code.contains(#/print|NSLog|Logger|UserDefaults|FileManager|SuspendingClock|\.default\b/#))
     }
 }

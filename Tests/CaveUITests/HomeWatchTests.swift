@@ -3,10 +3,9 @@ import XCTest
 
 /// A home and a phone that a test has invented. What goes out gets at once what stands in answers, or it stays open.
 @MainActor final class TestHome: HomeTools {
-    static let repository = URL(fileURLWithPath: "\(#filePath)/../../..").standardized
-    static let texts = StrictJSON.read([UInt8](try! Data(contentsOf: repository.appending(path: "contracts/home-2.json"))))!["texts"]
+    static func read(_ file: String) -> Data { try! Data(contentsOf: URL(fileURLWithPath: "\(#filePath)/../../../\(file)").standardized) }
+    static let texts = StrictJSON.read([UInt8](read("contracts/home-2.json")))!["texts"]
     static let (lamp, kitchen) = (texts["values: a lamp"].text!, texts["names: a room and a lamp"].text!)
-
     var answers: [String: String] // each is a text, or only a status. An empty text is a lost answer
     var time: HomeTime = (0, 0)
     var timers: [Int: (at: Int, milliseconds: Int, act: () -> Void)] = [:]
@@ -15,7 +14,6 @@ import XCTest
     var whenTold: () throws -> Void = {}
     var words: [String] = []
     private(set) var watch: HomeWatch!
-
     init(_ answers: [String: String] = ["values": lamp, "names": kitchen], then: [String: String]? = nil, at: String = "https://home.test") {
         self.answers = answers.merging(["changes": "200"]) { $1 }
         let ask = HomeAsk(home: URL(string: at)!, room: "room-1", session: "session=invented", tools: self)!
@@ -53,9 +51,8 @@ import XCTest
         for word in words { line.hears(word.map { .bytes([UInt8]("event: \($0)\ndata: {}\n\n".utf8)) } ?? .end) }
     }
     func pass(_ milliseconds: Int, times: Int = 1, after act: () -> Void = {}) { // whatever is due happens in its order
-        for _ in 0..<times {
+        for end in (1...times).map({ time.stopwatch + $0 * milliseconds }) {
             act()
-            let end = time.stopwatch + milliseconds
             while let next = timers.min(by: { ($0.value.at, $0.key) < ($1.value.at, $1.key) }), next.value.at <= end {
                 sleeps(max(0, next.value.at - time.stopwatch))
                 timers[next.key]!.at += next.value.milliseconds
@@ -67,12 +64,10 @@ import XCTest
     }
     func sleeps(_ milliseconds: Int) { time = (time.stopwatch + milliseconds, time.clock + milliseconds) } // no timer sees it
     var asked: [String: [Double]] { Dictionary(grouping: questions, by: \.kind).mapValues { $0.map(\.at) } } // when, in seconds
-    /// How many timers run, and what is still open since which second.
-    var left: [String] { ["\(timers.count)"] + questions.filter(\.isOpen).map { "\($0.kind) \(Int($0.at))" } }
+    var left: [String] { ["\(timers.count)"] + questions.filter(\.isOpen).map { "\($0.kind) \(Int($0.at))" } } // timers, and what is open
 }
 
-/// Linux finds a test on the main actor only when it is async.
-@MainActor final class HomeWatchTests: XCTestCase {
+@MainActor final class HomeWatchTests: XCTestCase { // each test is async, or Linux does not find it on the main actor
     func testAHundredWordsChangedInOneSecondAreOneQuestionAndThenExactlyOneMore() async {
         let home = TestHome(["names": TestHome.kitchen])
         home.pass(10, times: 100) { home.says("changed") }

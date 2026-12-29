@@ -9,8 +9,8 @@
 //   waiting  The last answer was lost. It asks again after 1, 2, 4, 8, and then always 15 seconds, and not earlier.
 //   away     The app is in the background. Nothing runs, and nothing is on its way. Only wasAway leads out of here.
 //   over     The home said no, or somebody called stop. This is like away, but nothing leads out of here.
-// A question that was given up stays on its way, because a no for it still counts. When a third one goes out, the oldest
-// ends. Names and lines that were lost wait for the same times, and a line is lost too when it is silent for 30 seconds.
+// A question that was given up stays on its way, because a no for it still counts. The oldest ends when a third goes out.
+// Names and lines that were lost wait for the same times, and a line is lost too when it is silent for 30 seconds.
 
 @MainActor final class HomeWatch {
     typealias Shown = (state: HomeClient.State, things: [HomeThing])
@@ -23,13 +23,10 @@
     private var ends: [Name: () -> Void] = [:] // what runs or is on its way, and what ends it
     private var lost: [Name: Int] = [:] // how many values, names or lines were lost in a row
     private var (isAway, isOver) = (false, false)
-    private var lastSecond = 0
     private var question = 0 // the last one for the values. Only its answer leads on
-    private var hasWish = false // to ask once more after it
-    private var pressed = -1_000 // when a press has asked the last time
+    private var (hasWish, wantsNames) = (false, false) // to ask once more, after the question that is open
+    private var (lastSecond, namesAsked, pressed) = (0, 0, -1_000) // when each of them was there the last time
     private var names: HomeNames?
-    private var namesAsked = 0 // the last time
-    private var wantsNames = false // once more, after the question that is open
     private var now: Int { ask.tools.now().stopwatch }
     private var hasSlept: Bool { now - lastSecond > 10_000 }
     private func end(_ name: Name) { ends.removeValue(forKey: name)?() }
@@ -40,19 +37,16 @@
         client = HomeClient(site: site, room: ask.room)
         wasAway()
     }
-
     /// For a person who pulls down. One pull in a second counts, and the others are nothing.
     func askNow() {
         guard now - pressed >= 1_000 else { return }
         pressed = now
         askForValues()
     }
-
     func goesAway() {
         isAway = true
         for name in ends.keys { end(name) }
     }
-
     /// For an app that comes back from the background. The start is the end of a pause too.
     func wasAway() {
         guard !isOver else { return }
@@ -65,7 +59,6 @@
         askForNames()
         openLine()
     }
-
     func stop() {
         (isOver, names) = (true, nil)
         goesAway()
@@ -88,12 +81,10 @@
             say()
         }
     }
-
     private func wish() {
         hasWish = ends[.question(question)] != nil
         if !hasWish, lost[.values] == nil { askForValues() } // while it is waiting, the next one comes by itself
     }
-
     private func askForNames() {
         wantsNames = ends[.namesQuestion] != nil
         guard !isAway, !wantsNames else { return }
@@ -127,7 +118,6 @@
             end(name)
         }
     }
-
     /// A no is about the session. Wherever it comes from, it ends everything, and the names are gone.
     private func stops(ifNo answer: HomeAnswer) {
         client.hearsElsewhere(answer)
@@ -157,7 +147,6 @@
             if reader.isBroken { lineEnds() }
         }
     }
-
     private func lineEnds() {
         end(.openLine)
         start(.line, act: openLine)
@@ -173,7 +162,6 @@
         try? tell(shown, names) // if this fails, it is told again in a second
         if now - namesAsked >= 60_000, shown.things.contains(where: { names?.called($0) == nil }) { askForNames() }
     }
-
     /// A timer takes the place of the one with the same name. Without seconds it waits 1, 2, 4, 8, and then always 15.
     private func start(_ name: Name, after seconds: Int? = nil, act: @escaping () -> Void) {
         end(name)
