@@ -51,8 +51,7 @@ final class HomeScreenTests: XCTestCase {
     func testPlaceIsFilledAlsoWhenAnAccentStandsBehindItsBrace() throws {
         let text = String(decoding: wordsFile, as: UTF8.self).replacingOccurrences(of: "{n}%", with: "{n}\u{301}{n}\\r\\n")
         let words = try XCTUnwrap(HomeWords(Array(text.utf8), languages: ["en"]))
-        var lamp = try thing("lamp")
-        (lamp.standing, lamp.age, lamp.values) = (.new, 1, ["on": .bool(true), "brightness": .number(5)])
+        let lamp = try thing("lamp", ["on": .bool(true), "brightness": .number(5)])
         let said = HomeScreen((.good, [lamp]), names: nil, words: words).rooms.first?.things.first?.sentence
         XCTAssertEqual(said.map { Array($0.utf8) }, Array("5\u{301}5\r\n".utf8))
     }
@@ -76,8 +75,7 @@ final class HomeScreenTests: XCTestCase {
     }
 
     func testHalfGoesUpAlsoWhenAComputerCannotHoldTheNumber() throws {
-        var air = try thing("air")
-        (air.standing, air.age) = (.new, 1)
+        var air = try thing("air", ["temperature": .null])
         // Every half of a tenth, in hundredths. So 21.45 and 0.05 are among them.
         let halves = Array(stride(from: -5995, through: 9995, by: 10))
         let things = halves.map { half in
@@ -145,8 +143,13 @@ final class HomeScreenTests: XCTestCase {
         }
     }
 
+    func testOneLampThatIsOnIsSaidAlsoWhenMoreAreOff() throws {
+        let lamps = try [false, true, false].map { try thing("lamp", ["on": .bool($0)]) }
+        XCTAssertEqual(try room(lamps).sentence, "1 lamp is on")
+    }
+
     func testThingWithoutANameIsCalledByItsKind() throws {
-        let room = try room(["lamp", "air", "door", "other"].map(thing))
+        let room = try room(["lamp", "air", "door", "other"].map { try thing($0) })
         XCTAssertEqual(room.things.map(\.name), ["Lamp", "Air", "Something", "Something"])
     }
 
@@ -155,10 +158,12 @@ final class HomeScreenTests: XCTestCase {
         try XCTUnwrap(HomeScreen((.good, things), names: nil, words: try words(for: ["en"])).rooms.first)
     }
 
-    /// A thing of which nothing is known, but a test can change that.
-    private func thing(_ kind: String) throws -> HomeThing {
-        let thing = ["id": JSON.text("thing-1"), "room": .text("room-1"), "kind": .text(kind), "why": .null]
-        return try XCTUnwrap(things([.object(thing)]).first)
+    /// A new thing with these values. Without a value, nothing is known of it.
+    private func thing(_ kind: String, _ values: [String: JSON] = [:]) throws -> HomeThing {
+        let unknown = ["id": JSON.text("thing-1"), "room": .text("room-1"), "kind": .text(kind), "why": .null]
+        var thing = try XCTUnwrap(things([.object(unknown)]).first)
+        if !values.isEmpty { (thing.standing, thing.age, thing.values) = (.new, 1, values) }
+        return thing
     }
 
     private func words(for languages: [String]) throws -> HomeWords {

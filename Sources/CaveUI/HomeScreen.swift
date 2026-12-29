@@ -1,7 +1,7 @@
 // What the screen of a home says. The panel says the same, out of the same two files: contracts/home-words.json has the
 // texts, and contracts/home-screen.json has the rules and the examples.
 
-/// Everything that the screen of a home draws.
+/// Everything that the screen of a home draws. It has no network, no clock and no state, and it cannot fail.
 struct HomeScreen {
     struct Notice {
         let title: String
@@ -111,13 +111,13 @@ private extension HomeThing {
 
 private extension Double {
     /// A half goes up, because nothing that comes here is below zero.
-    /// A number that is too large for Int would end the program. No home sends one, and here it is 0.
+    /// A number that is too large for Int would end the program. HomeClient takes none from a home, and here it is 0.
     var whole: Int { Int(exactly: rounded()) ?? 0 }
 }
 
 /// The texts of one language. The app makes them once, out of the bytes of contracts/home-words.json.
 struct HomeWords {
-    /// Every text that is asked for below, by its path in the file. Where something is counted, there are two forms.
+    /// Every text that this file asks for, by its path in home-words.json. What is counted has two forms.
     private static let paths = [
         "numbers.point", "numbers.percent",
         "ago.moment", "ago.minutes.one", "ago.minutes.other",
@@ -164,6 +164,7 @@ struct HomeWords {
         say(path + (count == 1 ? ".one" : ".other"), places.merging(["n": "\(count)"]) { $1 })
     }
 
+    /// What a thing says. If something is wrong with it, the reason comes first.
     fileprivate func sentence(_ thing: HomeThing) -> String {
         guard thing.kind == "lamp" || thing.kind == "air" else { return say("something_new") }
         let reason = thing.why.map { text("reasons.\($0)") ?? say("reasons.other") }
