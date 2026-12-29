@@ -21,16 +21,8 @@ struct HomeColor {
     }
 }
 
-/// Every word and every light of the screen goes through here.
+/// Whoever draws a light asks here, and never looks into a lamp by himself.
 extension HomeScreen {
-    /// The one place that says if something is new. Only in a good home it can be. In any other one every thing is old,
-    /// whatever it says. So nobody speaks of it as of now, and it has no light.
-    init(counting shown: (state: HomeClient.State, things: [HomeThing]), names: HomeNames?, words: HomeWords) {
-        var things = shown.things
-        for place in things.indices where shown.state != .good && things[place].standing == .new { things[place].standing = .old }
-        self.init((shown.state, things), names: names, words: words)
-    }
-
     /// Nil if nobody knows it for sure.
     func light(of thing: Row) -> Int? { thing.sure ? thing.level : nil }
 

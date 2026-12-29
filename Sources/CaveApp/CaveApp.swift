@@ -16,7 +16,7 @@ struct CaveApp: App {
             if CommandLine.arguments.contains("-fixtures") {
                 FixtureBrowser()
             } else if let words = Self.words {
-                HomeView(screen: HomeScreen(counting: home.shown, names: home.names, words: words),
+                HomeView(screen: HomeScreen(home.shown, names: home.names, words: words),
                          invented: InventedHome.sentence(in: Locale.preferredLanguages))
             } else {
                 // Without its words the app has none of its own. So it takes a sentence of the system.

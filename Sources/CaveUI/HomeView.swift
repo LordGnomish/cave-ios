@@ -55,18 +55,30 @@ struct HomeView: View {
         .font(.subheadline.weight(.semibold))
         .fontDesign(.rounded)
         .background(HomeColor.ground)
+        // What is scrolled away does not shine through the clock of the device.
+        .overlay(alignment: .top) { Rectangle().fill(HomeColor.ground).ignoresSafeArea(edges: .top).frame(height: 0) }
     }
 
     @ViewBuilder private func top(hasHeadline: Bool) -> some View {
         if let invented { card(nil, invented, light: 0) {} }
         if hasHeadline, !screen.headline.isEmpty { heading(screen.headline, screen.underline) }
-        if let notice = screen.notice { card(notice.title, notice.sentence, light: nil) {} }
+        if let notice = screen.notice { card(notice.title, notice.sentence, light: nil, hasHouse: true) {} }
     }
 
-    private func heading(_ large: String, _ quiet: String) -> some View {
+    private func heading(_ large: String, _ quiet: String, hasArrow: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(large).font(.largeTitle.weight(.heavy)).foregroundStyle(HomeColor.ink).accessibilityAddTraits(.isHeader)
-            Text(quiet).font(.callout.weight(.semibold)).foregroundStyle(HomeColor.soft)
+            HStack(spacing: 0) {
+                if hasArrow {
+                    Button { openID = nil } label: {
+                        Image(systemName: "chevron.backward").font(.title2.weight(.semibold))
+                            .frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(nameOfTheWayBack)
+                }
+                Text(large).font(.largeTitle.weight(.heavy)).accessibilityAddTraits(.isHeader)
+            }
+            .foregroundStyle(HomeColor.ink)
+            if !quiet.isEmpty { Text(quiet).font(.callout.weight(.semibold)).foregroundStyle(HomeColor.soft) }
         }
     }
 
@@ -111,19 +123,13 @@ struct HomeView: View {
     /// Its name, its air, and a row for each thing. Beside the tiles it has an arrow that closes it, as in the panel.
     @ViewBuilder private func room(hasArrow: Bool) -> some View {
         if let open {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                if hasArrow {
-                    Button { openID = nil } label: { Image(systemName: "chevron.backward").font(.title2.weight(.semibold)) }
-                        .buttonStyle(.plain).accessibilityLabel(nameOfTheWayBack)
-                }
-                heading(open.name, open.air ?? open.sentence)
-            }
+            heading(open.name, open.air ?? open.sentence, hasArrow: hasArrow)
             VStack(spacing: 12) {
                 ForEach(open.things, id: \.id) { thing in
                     let light = screen.light(of: thing)
-                    card(thing.name, thing.sentence, light: light) {
+                    card(thing.name, thing.sentence, light: light) {}.overlay(alignment: .bottom) {
                         GeometryReader { Capsule().fill(HomeColor.lamp).frame(width: $0.size.width * Double(light ?? 0) / 100) }
-                            .frame(height: 5).padding(.top, 4)
+                            .frame(height: 5).padding(.horizontal, 16).padding(.bottom, 9)
                     }
                 }
             }
@@ -131,13 +137,20 @@ struct HomeView: View {
     }
 
     /// What is not sure has a dashed frame. Nobody has to know a color to see that.
-    private func card(_ name: String?, _ text: String, light: Int?, @ViewBuilder _ more: () -> some View) -> some View {
+    private func card(_ name: String?, _ text: String, light: Int?, hasHouse: Bool = false,
+                      @ViewBuilder _ more: () -> some View) -> some View {
         let shape = RoundedRectangle(cornerRadius: 24)
         let colors = HomeColor.card(light: light)
-        return VStack(alignment: .leading, spacing: 2) {
-            if let name { Text(name).font(.title3.weight(.heavy)) }
-            Text(text)
-            more()
+        return HStack(spacing: 12) {
+            if hasHouse {
+                Image(systemName: "house").overlay { Image(systemName: "line.diagonal") }
+                    .font(.system(size: 22, weight: .semibold)).accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                if let name { Text(name).font(.title3.weight(.heavy)) }
+                Text(text)
+                more()
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

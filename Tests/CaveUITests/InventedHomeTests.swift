@@ -3,13 +3,13 @@ import XCTest
 @testable import CaveUI
 
 final class InventedHomeTests: XCTestCase {
-    /// What this home says in Turkish after these answers. Its things may say that they are new in any state.
+    /// What this home says in Turkish. It is asked once more than it has answers, because the last one has to stay.
     private func screen(_ answers: String..., as state: HomeClient.State? = nil) throws -> HomeScreen {
         let file = URL(fileURLWithPath: "\(#filePath)/../../../contracts/home-words.json").standardized
         let words = try XCTUnwrap(HomeWords([UInt8](Data(contentsOf: file)), languages: ["tr"]))
         var home = InventedHome(answers: answers)
-        for _ in answers.dropFirst() { home.isAsked() }
-        return HomeScreen(counting: (state ?? home.shown.state, home.shown.things), names: home.names, words: words)
+        for _ in answers { home.isAsked() }
+        return HomeScreen((state ?? home.shown.state, home.shown.things), names: home.names, words: words)
     }
 
     func testItSaysTheSameAsTheHomeOfThePanel() throws {
@@ -29,13 +29,10 @@ final class InventedHomeTests: XCTestCase {
         XCTAssertEqual(sentences.map { $0.prefix(4) }, ["Bu u", "Bu u", "This", "This", "This"], "as the words are chosen")
     }
 
-    func testItGivesItsAnswersOneAfterTheOtherAndTheLastOneStays() {
-        let ends = ["lost", "signed_out", "not_allowed", "smaller", "empty"].map { answer in
-            var home = InventedHome(answers: ["usual", answer])
-            for _ in 1...2 { home.isAsked() }
-            return "\(home.shown.state.rawValue) \(home.names?.rooms.count ?? 0)"
-        }
-        XCTAssertEqual(ends, ["lost 6", "signed_out 6", "not_allowed 6", "good 5", "good 0"])
+    func testItGivesItsAnswersOneAfterTheOther() throws {
+        let ends = try ["lost", "signed_out", "not_allowed", "smaller", "empty"].map { try screen("usual", $0) }
+        XCTAssertEqual(ends.map { "\($0.notice?.title ?? ""), \($0.rooms.count)" },
+                       ["Eve ulaşılamıyor, 7", "Oturumun kapandı, 0", "Burayı görme iznin yok, 0", ", 6", ", 0"])
     }
 
     func testOnlyWhatIsSureHasLight() throws {
@@ -51,16 +48,17 @@ final class InventedHomeTests: XCTestCase {
         XCTAssertEqual([screen.rooms[0].name, screen.rooms[0].things[0].name].map(\.count), [60, 60])
     }
 
-    func testLostHomeIsNeverTakenForNewAlsoWhenItsThingsSayThatTheyAreNew() throws {
-        for answer in ["usual", "many"] {
-            let (screen, lost) = (try screen(answer, as: .lost), try screen(answer, "lost"))
-            XCTAssertEqual("\(screen)", "\(lost)", "every word, every number and what is sure")
-            XCTAssertEqual(screen.underline, "")
-            XCTAssertTrue(screen.rooms.compactMap(screen.light(of:)).isEmpty)
-            XCTAssertTrue(screen.rooms.flatMap(\.things).compactMap(screen.light(of:)).isEmpty)
-        }
-        XCTAssertEqual(try screen("usual", as: .lost).rooms[0].things.map(\.sentence),
-                       ["Az önce açıktı.", "Az önce açıktı.", "Az önce kapalıydı.", "Az önce açıktı."])
+    func testLostHomeWhoseThingsSayThatTheyAreNewHasNoWordOfNowNoLitTileNoBarAndNoLineOfLitRooms() throws {
+        let (screen, many) = (try screen("usual", as: .lost), try screen("many", as: .lost))
+        let salon = screen.rooms[0]
+        XCTAssertEqual([screen.headline, salon.sentence, salon.air] + salon.things.map(\.sentence), [
+            "7 lamba açıktı, 1 lambadan haber yok", "3 lamba açıktı", "Az önce 21,5°, %44 nem, CO2 612 ölçüldü.",
+            "Az önce açıktı.", "Az önce açıktı.", "Az önce kapalıydı.", "Az önce açıktı."
+        ])
+        XCTAssertEqual(screen.underline, "")
+        XCTAssertNil((screen.rooms.map(screen.light) + many.rooms.map(many.light)).compactMap { $0 }.first, "a lit tile")
+        XCTAssertNil(screen.rooms.flatMap(\.things).compactMap(screen.light).first, "a bar")
+        XCTAssertEqual("\(screen)", "\(try self.screen("usual", "lost"))", "it is the same as an honest lost home")
     }
 
     func testColorsAreTheOnesInThePicturesOfThePanel() {

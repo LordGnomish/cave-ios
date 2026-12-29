@@ -11,7 +11,7 @@ final class InventedHomeUITests: XCTestCase {
     private let isPad = UIDevice.current.userInterfaceIdiom == .pad
     private var home = InventedHome(answers: [])
     private var words: HomeWords!
-    private var screen: HomeScreen { HomeScreen(counting: home.shown, names: home.names, words: words) }
+    private var screen: HomeScreen { HomeScreen(home.shown, names: home.names, words: words) }
     /// The last answer of the home, the language, the size of the letters, and how the name of the open room begins.
     private var (answer, language, size) = ("", "", "")
     private var room: String?
@@ -36,21 +36,19 @@ final class InventedHomeUITests: XCTestCase {
             self.answer = answer
             try look()
         }
-        if self.room != nil { try go(to: nil) }
+        try goBack()
     }
 
     func testRoomStaysOpenWhenDayTurnsIntoNightAndTheDeviceIsTurned() throws {
         for (language, size) in [("tr", ""), ("tr", "-large"), ("en", ""), ("en", "-large")] {
             try start(["usual"], language, size, .portrait)
             try go(to: "Yatak odası")
-            try app.performAccessibilityAudit()
             device.appearance = .dark
             for side in [UIDeviceOrientation.landscapeLeft, .portrait] {
                 device.orientation = side
                 try look()
             }
-            try go(to: nil)
-            try app.performAccessibilityAudit()
+            try goBack()
         }
     }
 
@@ -67,7 +65,7 @@ final class InventedHomeUITests: XCTestCase {
         for name in ["cut-off", "not-there"] {
             try name == "cut-off" ? whole.dropLast(3).write(to: file) : FileManager.default.removeItem(at: file)
             app.launch()
-            XCTAssertEqual(try read().map(\.label), [CocoaError(.fileReadCorruptFile).localizedDescription])
+            XCTAssertEqual(try read().map(\.label), ["Warning", CocoaError(.fileReadCorruptFile).localizedDescription])
             try keepPicture("words-\(name)")
         }
     }
@@ -85,12 +83,21 @@ final class InventedHomeUITests: XCTestCase {
         try look()
     }
 
-    /// Opens the room whose name begins so, or goes back to the tiles.
-    private func go(to name: String?) throws {
-        let label = NSPredicate(format: "label BEGINSWITH %@", name ?? screen.headline)
-        (name == nil && !isBeside ? app.navigationBars.buttons : app.buttons.matching(label)).firstMatch.tap()
+    private func go(to name: String) throws {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.tap()
         room = name
         try look()
+    }
+
+    /// Goes back to the tiles, if a room is open. The system looks at both pages, if everybody can use them.
+    private func goBack() throws {
+        try app.performAccessibilityAudit()
+        if room == nil { return }
+        (isBeside ? app.buttons.matching(NSPredicate(format: "label == %@", screen.headline)) : app.navigationBars.buttons)
+            .firstMatch.tap()
+        room = nil
+        try look()
+        try app.performAccessibilityAudit()
     }
 
     /// Texts with the light of their card. What is no card has the light -1.
@@ -109,28 +116,29 @@ final class InventedHomeUITests: XCTestCase {
         let rows: Parts = (open?.things ?? []).map { (said($0.name, $0.sentence), screen.light(of: $0)) }
         let page: Parts = open.map { [($0.name, -1), ($0.air ?? $0.sentence, -1)] + rows } ?? []
         let right = open == nil ? first : isBeside ? first + [(screen.headline, -1)] + page : top + notice + page
-        var wrong = try whatIsWrong(right.filter { !$0.text.isEmpty })
-        while wrong != nil, Date.now < end { wrong = try whatIsWrong(right.filter { !$0.text.isEmpty }) }
+        var wrong: String?
+        repeat { wrong = try autoreleasepool { try whatIsWrong(right.filter { !$0.text.isEmpty }) } } while wrong != nil && Date.now < end
         XCTAssertNil(wrong)
         let how = [device.appearance == .dark ? "night" : "day", device.orientation.isLandscape ? "lying" : "standing"]
         try keepPicture("\(answer)-\(language)\(size)-\(how[0])-\(how[1])-\(room == nil ? "tiles" : "room")")
     }
 
-    /// The screen says these texts in this order, and nothing else. None of them leaves it at its sides or lies on another
-    /// one. A card has the color of its light. If nobody knows its light, it has a dashed frame.
+    /// The screen says these texts in this order, and nothing else. None of them leaves it at its sides, lies on another one
+    /// or shines through the clock. A card has the color of its light. If nobody knows its light, it has a dashed frame.
     private func whatIsWrong(_ right: Parts) throws -> String? {
         let (parts, color, space) = (try read(), try colors(), app.frame)
+        func shows(_ right: HomeColor, _ x: Int, _ y: Int) -> Bool {
+            zip(color(x, y), device.appearance == .dark ? right.night : right.day).allSatisfy { abs($0 - $1) < 3 }
+        }
         guard parts.map(\.label) == right.map(\.text) else { return "It says \(parts.map(\.label))" }
+        guard (0..<Int(space.width)).allSatisfy({ shows(.ground, $0, 2) }) else { return "Something lies behind the clock." }
         for (part, place) in zip(right, parts.map(\.frame)) {
             let isAlone = parts.filter { $0.frame.insetBy(dx: 1, dy: 1).intersects(place) }.count == 1
             if !isAlone || place.minX < 0 || place.maxX > space.maxX { return "Its place is wrong: \(part.text)" }
-            guard part.light != -1, place.minY > 60, place.maxY < space.maxY else { continue }
-            func shows(_ right: HomeColor, _ x: Int, _ y: Int) -> Bool {
-                let right = device.appearance == .dark ? right.night : right.day
-                return zip(color(Int(place.minX) + x, Int(place.minY) + y), right).allSatisfy { abs($0 - $1) < 3 }
-            }
-            let dashes = (40...60).filter { shows(.soft, $0, 1) }.count
-            let isRight = shows(HomeColor.card(light: part.light).behind, 40, 8) && (1...20).contains(dashes) == (part.light == nil)
+            guard part.light != -1, place.minY > 62, place.maxY < space.maxY else { continue }
+            let (x, y) = (Int(place.minX) + 40, Int(place.minY))
+            let dashes = (x..<x + 20).filter { shows(.soft, $0, y + 1) }.count
+            let isRight = shows(HomeColor.card(light: part.light).behind, x, y + 8) && (1..<20).contains(dashes) == (part.light == nil)
             if !isRight { return "Its light is wrong: \(part.text)" }
         }
         return nil
@@ -148,10 +156,10 @@ final class InventedHomeUITests: XCTestCase {
     /// The color of each point of the screen as it looks now: red, green and blue, each from 0 to 255, as in HomeColor.
     private func colors() throws -> (Int, Int) -> [Double] {
         let screen = XCUIScreen.main.screenshot().image
-        let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: 1))
+        let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: screen.scale))
         let image = UIGraphicsImageRenderer(size: screen.size, format: format).image { _ in screen.draw(at: .zero) }.cgImage
-        let (bytes, row) = (try XCTUnwrap(image?.dataProvider?.data as Data?), image?.bytesPerRow ?? 0)
-        return { x, y in [2, 1, 0].map { Double(bytes[y * row + x * 4 + $0]) } }
+        let (bytes, row, scale) = (try XCTUnwrap(image?.dataProvider?.data as Data?), image?.bytesPerRow ?? 0, Int(screen.scale))
+        return { x, y in [2, 1, 0].map { Double(bytes[y * scale * row + x * scale * 4 + $0]) } }
     }
 
     /// The workflow says where the pictures go, and looks if each of them is there.
