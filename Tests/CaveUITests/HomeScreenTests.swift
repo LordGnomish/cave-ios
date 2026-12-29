@@ -42,8 +42,8 @@ final class HomeScreenTests: XCTestCase {
     }
 
     func testAccentEmojiAndNameOf60SignsComeOutAsTheyWentIn() throws {
-        let long = String(repeating: "e\u{301}", count: 30)
-        for (one, other) in [("\u{E9}", "e\u{301}"), ("\u{1F6CB}\u{FE0F}", "\u{301}\u{1F1F9}\u{1F1F7}"), (long, "Salon")] {
+        let long = (String(repeating: "e\u{301}", count: 30), String(repeating: "\u{1F6CB}", count: 60))
+        for (one, other) in [("\u{E9}", "e\u{301}"), ("\u{1F6CB}\u{FE0F}", "\u{301}\u{1F1F9}\u{1F1F7}"), long] {
             XCTAssertEqual(try wrongScreens(in: examples(calling: one, other)), [])
         }
     }
@@ -58,15 +58,20 @@ final class HomeScreenTests: XCTestCase {
     }
 
     func testHalfGoesUpAlsoWhenAComputerCannotHoldTheNumber() throws {
-        let words = try words(for: ["en"])
-        var air = thing("air")
+        var air = try thing("air")
         (air.standing, air.age) = (.new, 1)
-        // 21.45 and 0.05 are among them. What is right is counted in whole numbers only.
-        for hundredths in stride(from: -5995, through: 9995, by: 10) {
-            air.values = ["temperature": .number(Double(hundredths) / 100)]
-            let tenths = (abs(hundredths) + 5) / 10
-            let right = "\(hundredths < 0 ? "-" : "")\(tenths / 10).\(tenths % 10)°"
-            XCTAssertEqual(HomeScreen((.good, [air]), names: nil, words: words).rooms[0].air, right)
+        // Every half of a tenth, in hundredths. So 21.45 and 0.05 are among them.
+        let halves = Array(stride(from: -5995, through: 9995, by: 10))
+        let things = halves.map { half in
+            air.values = ["temperature": .number(Double(half) / 100)]
+            return air
+        }
+        let lines = try room(things).air?.components(separatedBy: "\n") ?? []
+        XCTAssertEqual(lines.count, halves.count)
+        for (half, line) in zip(halves, lines) {
+            // What is right is counted in whole numbers only.
+            let tenths = (abs(half) + 5) / 10
+            XCTAssertEqual(line, "\(half < 0 ? "-" : "")\(tenths / 10).\(tenths % 10)°")
         }
     }
 
@@ -108,26 +113,34 @@ final class HomeScreenTests: XCTestCase {
     }
 
     func testNothingEndsTheProgramAlsoWhatNoHomeSends() throws {
-        var (lamp, air, door) = (thing("lamp"), thing("air"), thing("door"))
+        var (lamp, air, door) = (try thing("lamp"), try thing("air"), try thing("door"))
         for number in [-1, 1e19, -1e300, .infinity, .nan] {
             for age in [Int.min, -1, .max] {
                 (lamp.age, air.age, door.age) = (age, age, age)
                 lamp.values = ["on": .bool(true), "brightness": .number(number)]
                 air.values = ["temperature": .number(number), "humidity": .number(number), "co2": .number(number)]
-                door.values = lamp.values
-                door.why = "silent"
-                let rows = HomeScreen((.good, [lamp, air, door]), names: nil, words: try words(for: ["en"])).rooms[0].things
-                XCTAssertEqual(rows.map(\.level), [1, 0])
-                XCTAssertEqual(rows[1].sentence, "Something new, not known here yet.")
+                (door.values, door.why) = (lamp.values, "silent")
+                let room = try room([lamp, air, door])
+                XCTAssertEqual(room.things.map(\.level), [1, 0])
+                XCTAssertEqual(room.things.last?.sentence, "Something new, not known here yet.")
             }
         }
-        let row = HomeScreen((.good, [thing("air")]), names: nil, words: try words(for: ["en"])).rooms[0].things[0]
-        XCTAssertEqual([row.name, row.sentence], ["Air", "Something new, not known here yet."])
+    }
+
+    func testThingWithoutANameIsCalledByItsKind() throws {
+        let room = try room(["lamp", "air", "door", "other"].map(thing))
+        XCTAssertEqual(room.things.map(\.name), ["Lamp", "Air", "Something", "Something"])
+    }
+
+    /// All that a good home shows in English when the app has no names.
+    private func room(_ things: [HomeThing]) throws -> HomeScreen.Room {
+        try XCTUnwrap(HomeScreen((.good, things), names: nil, words: try words(for: ["en"])).rooms.first)
     }
 
     /// A thing of which nothing is known, but a test can change that.
-    private func thing(_ kind: String) -> HomeThing {
-        shown([.object(["id": .text("thing-1"), "room": .text("room-1"), "kind": .text(kind), "why": .null])])[0]
+    private func thing(_ kind: String) throws -> HomeThing {
+        let thing = ["id": JSON.text("thing-1"), "room": .text("room-1"), "kind": .text(kind), "why": .null]
+        return try XCTUnwrap(things([.object(thing)]).first)
     }
 
     private func words(for languages: [String]) throws -> HomeWords {
@@ -138,7 +151,8 @@ final class HomeScreenTests: XCTestCase {
     private func wrongThings(in examples: JSON) throws -> [String] {
         try (examples["things"].list ?? []).flatMap { example in
             try (example["says"].object ?? [:]).compactMap { language, sentence in
-                let room = try screen([example["thing"]], in: language).rooms[0]
+                let shown = JSON.object(["state": .text("good"), "things": .list([example["thing"]])])
+                let room = try XCTUnwrap(screen(shown, in: language).rooms.first)
                 let row = room.things.first.map { row in
                     JSON.object([
                         "kind": .text(row.kind.rawValue),
@@ -158,10 +172,8 @@ final class HomeScreenTests: XCTestCase {
     private func wrongScreens(in examples: JSON) throws -> [String] {
         XCTAssertNotEqual(examples, .null)
         return try (examples["screens"].list ?? []).compactMap { example in
-            let shown = example["shown"]
             let names = examples["names"][example["names"].text ?? ""]
-            let screen = try screen(shown["things"].list ?? [], shown["state"].text, names, in: example["language"].text)
-            let said = written(json(screen))
+            let said = written(json(try screen(example["shown"], names, in: example["language"].text ?? "")))
             return said.utf8.elementsEqual(written(example["says"]).utf8) ? nil : "\(example["name"].text ?? ""): \(said)"
         }
     }
@@ -184,28 +196,25 @@ final class HomeScreenTests: XCTestCase {
         ])
     }
 
-    private func screen(
-        _ things: [JSON], _ state: String? = "good", _ names: JSON = .null, in language: String? = "en"
-    ) throws -> HomeScreen {
-        let state = try XCTUnwrap(HomeClient.State(rawValue: state ?? ""))
-        let words = try words(for: [language ?? ""])
+    private func screen(_ shown: JSON, _ names: JSON = .null, in language: String) throws -> HomeScreen {
+        let state = try XCTUnwrap(HomeClient.State(rawValue: shown["state"].text ?? ""))
         let names = try names.object.map { try XCTUnwrap(HomeNames(answer($0), site: "site-1", ask: ask)) }
-        return HomeScreen((state, shown(things)), names: names, words: words)
+        return HomeScreen((state, things(shown["things"].list ?? [])), names: names, words: try words(for: [language]))
     }
 
     /// Things as they stand in the examples. They go through a client, because nobody else can make them.
-    private func shown(_ things: [JSON]) -> [HomeThing] {
-        let answered = things.map { thing in
-            var parts = thing.object ?? [:]
-            let stands = parts.removeValue(forKey: "stands")
-            parts["holds"] = .number(stands == .text("new") ? 86_400 : 1)
-            if thing["values"] == .null {
+    private func things(_ examples: [JSON]) -> [HomeThing] {
+        let answered = examples.map { example in
+            var thing = example.object ?? [:]
+            thing["stands"] = nil
+            thing["holds"] = .number(example["stands"] == .text("new") ? 86_400 : 1)
+            if example["values"] == .null {
                 // The client knows none of these, so it shows no value at all.
                 let known = ["on", "brightness", "temperature", "humidity", "co2"]
-                parts["values"] = .object(known.reduce(into: ["later": .bool(true)]) { $0[$1] = .null })
-                parts["age"] = .number(1)
+                thing["values"] = .object(known.reduce(into: ["later": .bool(true)]) { $0[$1] = .null })
+                thing["age"] = .number(1)
             }
-            return JSON.object(parts)
+            return JSON.object(thing)
         }
         var client = HomeClient(site: "site-1", room: nil)
         _ = client.asks(ask, at: (0, 0))

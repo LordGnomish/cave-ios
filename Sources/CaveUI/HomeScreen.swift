@@ -47,8 +47,9 @@ struct HomeScreen {
         let things: [NamedThing] = isOver ? [] : shown.things.map { ($0, names?.called($0)?.name) }
 
         let rooms = (names?.rooms ?? []).map { room in
-            let inside = things.filter { $0.name != nil && $0.thing.room == room["id"].text }
-            return Room(id: room["id"].text, name: room["name"].text ?? "", inside: inside, state: state, words: words)
+            let id = room["id"].text
+            let inside = things.filter { $0.name != nil && $0.thing.room == id }
+            return Room(id: id, name: room["name"].text ?? "", inside: inside, state: state, words: words)
         }
         let nameless = things.filter { $0.name == nil }
         let group = Room(id: nil, name: words.say("nameless.group"), inside: nameless, state: state, words: words)
@@ -162,8 +163,8 @@ struct HomeWords {
 
     /// All places are filled in one go. So a name with a brace stays as it is, and is never taken for a place.
     fileprivate func say(_ path: String, _ places: [String: String] = [:]) -> String {
-        // Cut at the braces, every second part is a place. It cuts between scalars, because for Swift a brace and an
-        // accent behind it are one character.
+        // Cut at the braces, every second part is the name of a place. This looks at scalars, because for Swift a brace
+        // with an accent behind it is another character.
         let parts = (text(path) ?? "").unicodeScalars.split(omittingEmptySubsequences: false) { $0 == "{" || $0 == "}" }
         return parts.enumerated().map { $0.isMultiple(of: 2) ? String($1) : places[String($1)] ?? "" }.joined()
     }
@@ -223,6 +224,7 @@ struct HomeWords {
     /// How many lamps are on. A lamp of which nobody knows it for sure is counted apart.
     fileprivate func lamps(_ things: [HomeThing], _ state: HomeClient.State) -> String {
         let lamps = things.filter { $0.kind == "lamp" }
+        guard !lamps.isEmpty else { return say("lamps.none") }
         // In a lost home nothing is new. What counts then is what the home stood behind the last time.
         let isLost = state == .lost
         let sure = lamps.filter { isLost ? $0.why == nil : $0.standing == .new }
@@ -231,7 +233,6 @@ struct HomeWords {
         let unsure = lamps.count - on - off
         let time = isLost ? "before" : "now"
 
-        if lamps.isEmpty { return say("lamps.none") }
         if off == lamps.count { return say("lamps.\(time).all_off") }
         if unsure == lamps.count { return say("lamps.unsure", count: unsure) }
         let known = on > 0 ? say("lamps.\(time).on", count: on) : say("lamps.\(time).off", count: off)
