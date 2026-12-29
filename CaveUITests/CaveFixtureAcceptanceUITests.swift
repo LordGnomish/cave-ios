@@ -16,6 +16,7 @@ final class CaveFixtureAcceptanceUITests: XCTestCase {
             ("Expired", "Missing. Not reported", true)
         ]
         let app = XCUIApplication(bundleIdentifier: "cave.fixtures.Cave")
+        app.launchArguments = ["-fixtures"]
         app.launch()
         XCTAssertTrue(app.navigationBars["Cave Fixtures"].firstMatch.waitForExistence(timeout: longestWait))
         let picker = app.descendants(matching: .any)["fixture-scenario"].firstMatch
