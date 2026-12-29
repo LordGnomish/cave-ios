@@ -23,6 +23,7 @@ jobs:
           xcodebuild -version
           swift test
       - name: Build actual unsigned simulator app
+        if: always()
         run: |
           set -euo pipefail
           xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/cave-demo" CODE_SIGNING_ALLOWED=NO build
@@ -31,6 +32,7 @@ jobs:
           cmp contracts/native-room-client-v1.json "$app/native-room-client-v1.json"
           cmp contracts/home-words.json "$app/home-words.json"
       - name: Boot iPhone simulator and launch local fixture app
+        if: always()
         run: |
           set -euo pipefail
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime,devs in sorted(d.items(),reverse=True) if "iOS" in runtime for x in devs if x["name"].startswith("iPhone") and x["isAvailable"]))')
@@ -46,6 +48,7 @@ jobs:
           xcrun simctl ui "$udid" appearance dark; sleep 3; xcrun simctl ui "$udid" appearance light # only then a test can bring the night
           xcodebuild -project Cave.xcodeproj -scheme Cave -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$RUNNER_TEMP/cave-uitest" -parallel-testing-enabled NO -only-testing:CaveUITests/CaveFixtureAcceptanceUITests/testAllNativeFixtures -only-testing:CaveUITests/InventedHomeUITests -resultBundlePath "$RUNNER_TEMP/iphone.xcresult" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test
       - name: Look at the invented home on an iPad too, which asks for less motion
+        if: always()
         run: |
           set -euo pipefail
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for runtime,devs in sorted(d.items(),reverse=True) if "iOS" in runtime for x in devs if x["name"].startswith("iPad Pro 11")))')
@@ -59,7 +62,9 @@ jobs:
           set -euo pipefail
           mkdir "$RUNNER_TEMP/pictures" && cd "$RUNNER_TEMP/pictures"
           for device in iphone ipad; do
-            xcrun xcresulttool export attachments --path "../$device.xcresult" --output-path "../$device"
+            xcrun xcresulttool help export attachments || true
+            xcrun xcresulttool export attachments --path "../$device.xcresult" --output-path "../$device" || { mkdir -p "../$device"; xcrun xcresulttool export attachments --path "../$device.xcresult" --output-path "../$device"; }
+            head -c 1800 "../$device/manifest.json"; ls "../$device" | head -5
             jq -r '.[].attachments[] | .exportedFileName + " " + (.suggestedHumanReadableName | sub("_[0-9]+_[0-9A-F-]{36}"; ""))' "../$device/manifest.json" | while read -r file name; do mv "../$device/$file" "$name"; done
           done
           ls {iphone,ipad}-usual-{tr,en}{,-large}-{day-standing-{tiles,room},night-{lying-room,standing-{room,tiles}}}.png \

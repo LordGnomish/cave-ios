@@ -94,7 +94,12 @@ final class InventedHomeUITests: XCTestCase {
         add(picture)
         XCTAssertNil(wrong)
         // If the clock hides half of a tile, the system compares the tile with the ground there, and not with its text.
-        try app.performAccessibilityAudit { $0.auditType == .contrast && ($0.element?.frame.minY ?? .infinity) < self.endOfTheClock }
+        try app.performAccessibilityAudit { issue in
+            let isIgnored = issue.auditType == .contrast && (issue.element?.frame.minY ?? .infinity) < self.endOfTheClock
+            let what = "\(issue.auditType.rawValue) \(issue.compactDescription) | \(issue.detailedDescription) | \(issue.element?.label ?? "none")"
+            XCTContext.runActivity(named: "DIAG \(name) | \(what) | \(issue.element?.frame ?? .zero) | ignored \(isIgnored)") { _ in }
+            return isIgnored
+        }
     }
 
     /// The screen says these texts in this order, and nothing else. None of them leaves it at its sides, lies on another one
