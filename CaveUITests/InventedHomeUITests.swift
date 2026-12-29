@@ -163,10 +163,16 @@ final class InventedHomeUITests: XCTestCase {
             let isAlone = parts.filter { $0.frame.insetBy(dx: 1, dy: 1).intersects(place) }.count == 1
             if !isAlone || place.minX < 0 || place.maxX > space.maxX { return "Its place is wrong: \(part.text)" }
             guard part.light != -1, place.minY > 62, place.maxY < space.maxY else { continue }
-            let (x, y) = (Int(place.minX) + 40, Int(place.minY))
-            let dashes = (x..<x + 20).filter { shows(.soft, $0, y + 1) }.count
-            let isRight = shows(HomeColor.card(light: part.light).behind, x, y + 8) && (1..<20).contains(dashes) == (part.light == nil)
-            if !isRight { return "Its light is wrong: \(part.text), \(color(x, y + 8)), \(dashes), \((x..<x + 20).map { color($0, y + 1)[0] }), \(place)" }
+            // Whole lines inside of the card: its upper edge, the fill above the text, and then all of it.
+            let (across, top) = (Int(place.minX) + 24..<Int(place.maxX) - 24, Int(place.minY))
+            let isDashed = (1..<across.count).contains(across.filter { shows(.soft, $0, top + 1) }.count)
+            let isFilled = across.allSatisfy { shows(HomeColor.card(light: part.light).behind, $0, top + 8) }
+            let isWarm = stride(from: top, to: Int(place.maxY), by: 4).contains { y in
+                stride(from: across.lowerBound - 8, to: across.upperBound, by: 4).contains { color($0, y)[0] > color($0, y)[2] + 16 }
+            }
+            if isDashed != (part.light == nil) || !isFilled || isWarm != ((part.light ?? 0) > 0) {
+                return "Its light is wrong: \(part.text), \(isDashed), \(isFilled), \(isWarm), \(place), \(color(across.lowerBound, top + 8))"
+            }
         }
         return nil
     }
@@ -184,6 +190,8 @@ final class InventedHomeUITests: XCTestCase {
     private func colors() throws -> (Int, Int) -> [Double] {
         let screen = XCUIScreen.main.screenshot().image
         let format = UIGraphicsImageRendererFormat(for: UITraitCollection(displayScale: screen.scale))
+        // Whatever color space the screen has, this gives the numbers in sRGB, as in HomeColor.
+        format.preferredRange = .standard
         let image = UIGraphicsImageRenderer(size: screen.size, format: format).image { _ in screen.draw(at: .zero) }.cgImage
         let (bytes, row, scale) = (try XCTUnwrap(image?.dataProvider?.data as Data?), image?.bytesPerRow ?? 0, Int(screen.scale))
         return { x, y in [2, 1, 0].map { Double(bytes[y * scale * row + x * scale * 4 + $0]) } }
