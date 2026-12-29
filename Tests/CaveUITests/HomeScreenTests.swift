@@ -65,6 +65,14 @@ final class HomeScreenTests: XCTestCase {
         XCTAssertEqual(screen.rooms.map { [$0.id, $0.name] }, rooms.map { [$0, $1] })
     }
 
+    func testNothingIsSureInAHomeThatIsNotGoodWhateverItsThingsSay() throws {
+        let (words, lamp) = (try words(for: ["en"]), try thing("lamp", ["on": .bool(true), "brightness": .number(5)]))
+        let isSure = [HomeClient.State.good, .lost].map { state in
+            HomeScreen((state, [lamp]), names: nil, words: words).rooms.first?.things.first?.sure
+        }
+        XCTAssertEqual(isSure, [true, false])
+    }
+
     /// The examples with other names. Where the old name came out, the new one has to come out now.
     private func examples(calling one: String, _ other: String) -> JSON {
         var text = String(decoding: examplesFile, as: UTF8.self)
