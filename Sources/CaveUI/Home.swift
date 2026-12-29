@@ -126,6 +126,11 @@ struct HomeNames {
         self.answer = top
     }
 
+    /// All rooms, in the order of the answer.
+    var rooms: [(id: String, name: String)] {
+        (answer["rooms"].list ?? []).map { ($0["id"].text ?? "", $0["name"].text ?? "") }
+    }
+
     /// A name belongs to a thing only when the id, the room and the kind are all the same.
     func called(_ thing: HomeThing) -> (name: String, room: String)? {
         let same = answer["things"].list?.first {
