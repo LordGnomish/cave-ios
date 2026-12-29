@@ -70,6 +70,31 @@ final class InventedHomeUITests: XCTestCase {
         }
     }
 
+    func testZOnlyForOneRun() throws {
+        func say(_ what: String) throws {
+            sleep(1)
+            let color = try colors()
+            XCTContext.runActivity(named: "DIAG \(what): \(device.appearance.rawValue), \(color(3, 300)), \(color(100, 300))") { _ in }
+            try keepPicture("diag-\(what)")
+        }
+        device.appearance = .light
+        app.launch(); try say("1-day")
+        device.appearance = .dark
+        for second in 1...4 { try say("2-night-\(second)") }
+        device.press(.home); try say("3-home")
+        app.activate(); try say("4-back")
+        app.launch(); try say("5-started-again")
+        device.appearance = .light
+        for second in 1...3 { try say("6-day-\(second)") }
+        try app.performAccessibilityAudit()
+        device.appearance = .dark
+        for second in 1...4 { try say("7-audit-night-\(second)") }
+        device.press(.home); try say("8-home")
+        app.activate(); try say("9-back")
+        app.launch(); try say("91-started-again")
+        device.appearance = .light
+    }
+
     private func start(_ answers: [String], _ language: String, _ size: String, _ side: UIDeviceOrientation) throws {
         XCTAssertEqual(UIAccessibility.isReduceMotionEnabled, isPad, "The workflow lets the iPad ask for less motion.")
         (home, answer, self.language, self.size) = (InventedHome(answers: answers), answers[0], language, size)
@@ -119,6 +144,8 @@ final class InventedHomeUITests: XCTestCase {
         var wrong: String?
         repeat { wrong = try autoreleasepool { try whatIsWrong(right.filter { !$0.text.isEmpty }) } } while wrong != nil && Date.now < end
         XCTAssertNil(wrong)
+        let places = try read().map { "\($0.label.prefix(12)) \($0.frame)" }.joined(separator: " | ")
+        XCTContext.runActivity(named: "DIAG places \(answer) \(language)\(size) \(app.frame): \(places)") { _ in }
         let how = [device.appearance == .dark ? "night" : "day", device.orientation.isLandscape ? "lying" : "standing"]
         try keepPicture("\(answer)-\(language)\(size)-\(how[0])-\(how[1])-\(room == nil ? "tiles" : "room")")
     }
@@ -139,7 +166,7 @@ final class InventedHomeUITests: XCTestCase {
             let (x, y) = (Int(place.minX) + 40, Int(place.minY))
             let dashes = (x..<x + 20).filter { shows(.soft, $0, y + 1) }.count
             let isRight = shows(HomeColor.card(light: part.light).behind, x, y + 8) && (1..<20).contains(dashes) == (part.light == nil)
-            if !isRight { return "Its light is wrong: \(part.text)" }
+            if !isRight { return "Its light is wrong: \(part.text), \(color(x, y + 8)), \(dashes), \((x..<x + 20).map { color($0, y + 1)[0] }), \(place)" }
         }
         return nil
     }
