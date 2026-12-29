@@ -27,6 +27,7 @@
 		00000000000000000000001B = {isa = PBXBuildFile; fileRef = 000000000000000000000025; };
 		00000000000000000000001C = {isa = PBXBuildFile; fileRef = 000000000000000000000026; };
 		00000000000000000000001D = {isa = PBXBuildFile; fileRef = 000000000000000000000028; };
+		00000000000000000000001E = {isa = PBXBuildFile; fileRef = 000000000000000000000029; };
 
 /* PBXFileReference */
 		000000000000000000000011 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cave.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -119,7 +120,7 @@
 
 		000000000000000000000043 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000007, 00000000000000000000000F, 000000000000000000000010, 00000000000000000000001A, 00000000000000000000001B, 00000000000000000000001C, 00000000000000000000001D, ); runOnlyForDeploymentPostprocessing = 0; };
 		000000000000000000000044 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		000000000000000000000045 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000045 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000001E, ); runOnlyForDeploymentPostprocessing = 0; };
 
 /* XCBuildConfiguration */
 		000000000000000000000051 = {isa = XCBuildConfiguration; buildSettings = {}; name = Debug; };

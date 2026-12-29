@@ -91,18 +91,16 @@ struct HomeView: View {
         }
     }
 
-    /// A small bar for each lamp, as high as it is bright. What is off is a dot, and what is not sure is a dotted ring.
     private func bars(_ lamps: [HomeScreen.Row]) -> some View {
         let column = GridItem(.adaptive(minimum: barWidth, maximum: barWidth), spacing: 5, alignment: .bottom)
         return LazyVGrid(columns: [column], alignment: .leading, spacing: 5) {
             ForEach(lamps, id: \.id) { lamp in
-                if let light = screen.light(of: lamp) {
-                    Capsule().fill(light > 0 ? HomeColor.bar : .ink).opacity(light > 0 ? 1 : 0.35)
-                        .frame(width: barWidth, height: barWidth * (1 + Double(light) / 36))
-                } else {
-                    Capsule().strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 1.5]))
-                        .frame(width: barWidth, height: barWidth)
+                let light = screen.light(of: lamp)
+                Group {
+                    if let light { Capsule().fill(light > 0 ? HomeColor.bar : .ink).opacity(light > 0 ? 1 : 0.35) }
+                    else { Capsule().strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 1.5])) }
                 }
+                .frame(width: barWidth, height: barWidth * (1 + Double(light ?? 0) / 36))
             }
         }
     }
@@ -113,9 +111,9 @@ struct HomeView: View {
             VStack(spacing: 12) {
                 ForEach(open.things, id: \.id) { thing in
                     let light = screen.light(of: thing)
-                    card(thing.name, thing.sentence, light: light) {}.overlay(alignment: .bottom) {
+                    card(thing.name, thing.sentence, light: light) { Spacer().frame(height: 4) }.overlay(alignment: .bottom) {
                         GeometryReader { Capsule().fill(HomeColor.lamp).frame(width: $0.size.width * Double(light ?? 0) / 100) }
-                            .frame(height: 5).padding(.horizontal, 16).padding(.bottom, 9)
+                            .frame(height: 5).padding(.horizontal, 16).padding(.bottom, 10)
                     }
                 }
             }
@@ -128,8 +126,8 @@ struct HomeView: View {
         let (shape, colors) = (RoundedRectangle(cornerRadius: 24), HomeColor.card(light: light))
         return HStack(spacing: 12) {
             if hasHouse {
-                Image(systemName: "house").overlay { Image(systemName: "line.diagonal") }
-                    .font(.system(size: 22, weight: .semibold)).accessibilityHidden(true)
+                Path("3.5 13.4 m 14 4.7 l 24.5 13.4 l 6.4 11.7 m 6.4 22.7 l 21.6 22.7 l 21.6 11.7 l 4.7 24.5 m 23.3 5.8 l")?
+                    .stroke(style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)).frame(width: 28, height: 28)
             }
             VStack(alignment: .leading, spacing: 2) {
                 if let name { Text(name).font(.title3.weight(.heavy)) }

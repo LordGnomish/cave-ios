@@ -8,7 +8,6 @@ struct HomeColor: Sendable {
     static let ink = HomeColor(day: [0x16, 0x21, 0x1B], night: [0xED, 0xF3, 0xEE])
     static let soft = HomeColor(day: [0x4C, 0x5E, 0x54], night: [0xA3, 0xB5, 0xAA])
     static let lamp = HomeColor(day: [0xF2, 0xA9, 0x3B], night: [0xFF, 0xC5, 0x6B])
-    /// The small bars lie on a warm tile. By day they are darker, so that one can see them there.
     static let bar = HomeColor(day: [0xB8, 0x6F, 0x0C], night: [0xFF, 0xC5, 0x6B])
 
     /// The text on a card, and what lies behind it. The light is nil if nobody knows it. Then one sees the ground.

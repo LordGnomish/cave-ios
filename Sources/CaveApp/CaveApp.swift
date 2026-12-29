@@ -3,8 +3,7 @@ import SwiftUI
 
 @main
 struct CaveApp: App {
-    private static let words = Bundle.main.url(forResource: "home-words", withExtension: "json")
-        .flatMap { try? Data(contentsOf: $0) }.flatMap { HomeWords([UInt8]($0), languages: Locale.preferredLanguages) }
+    private static let words = HomeWords(file: Bundle.main.url(forResource: "home-words", withExtension: "json"), languages: Locale.preferredLanguages)
 
     /// There is no line to a real home yet. The invented one answers again when the app was away. A test says what.
     @State private var home = InventedHome(answers: UserDefaults.standard.stringArray(forKey: "answers") ?? [])

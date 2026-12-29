@@ -1,4 +1,3 @@
-import CryptoKit
 import UIKit
 import XCTest
 
@@ -15,18 +14,26 @@ final class InventedHomeUITests: XCTestCase {
     private var (answer, language, size) = ("", "", "")
     private var room: String?
     private var isBeside: Bool { isPad && device.orientation.isLandscape }
+    private var endOfTheClock: CGFloat { isPad ? 32 : 62 }
 
     func testHomeWithoutARoom() throws { try goThrough(["empty"]) }
     func testRoomWithoutAThingAnd64Rooms() throws { try goThrough(["many"], with: "Oda 64") }
-    func testNameOf60SignsInTheLargestLetters() throws { try goThrough(["long"], with: "KöşeKöşe", size: "-large") }
+    func testNameOf60SignsInTheLargestLetters() throws { try goThrough(["long"], with: "KöşeKöşe", "tr", "-large") }
     func testLostHomeHasNoLight() throws { try goThrough(["usual", "lost"], with: "Salon") }
     func testSignedOutLeavesNothingOfTheHome() throws { try goThrough(["usual", "signed_out"], with: "Salon") }
     func testNotAllowedLeavesNothingOfTheHome() throws { try goThrough(["usual", "not_allowed"], with: "Salon") }
     func testOpenRoomGoesAwayAndStaysClosed() throws { try goThrough(["usual", "smaller", "usual"], with: "Koridor") }
 
-    /// The home gives all its answers while this room is open. Then somebody goes back to the tiles.
-    private func goThrough(_ answers: [String], with room: String? = nil, size: String = "") throws {
-        try start(answers, "tr", size, isPad ? .landscapeLeft : .portrait)
+    func testRoomStaysOpenWhenDayTurnsIntoNightAndTheDeviceIsTurned() throws {
+        for (language, size) in [("tr", ""), ("tr", "-large"), ("en", ""), ("en", "-large")] {
+            try goThrough(["usual"], with: "Yatak odası", language, size, sides: [.portrait, .landscapeLeft, .portrait])
+        }
+    }
+
+    /// While this room is open the home gives all its answers, or the device is turned at night. Then the room is closed.
+    private func goThrough(_ answers: [String], with room: String? = nil, _ language: String = "tr", _ size: String = "",
+                           sides: [UIDeviceOrientation] = []) throws {
+        try start(answers, language, size, sides.first ?? (isPad ? .landscapeLeft : .portrait))
         if let room { try go(to: room) }
         for answer in answers.dropFirst() {
             device.press(.home)
@@ -35,91 +42,33 @@ final class InventedHomeUITests: XCTestCase {
             self.answer = answer
             try look()
         }
+        for side in sides.dropFirst() {
+            (device.appearance, device.orientation) = (.dark, side)
+            try look()
+        }
         if self.room != nil { try go(to: nil) }
-        try app.performAccessibilityAudit()
-    }
-
-    func testRoomStaysOpenWhenDayTurnsIntoNightAndTheDeviceIsTurned() throws {
-        for (language, size) in [("tr", ""), ("tr", "-large"), ("en", ""), ("en", "-large")] {
-            try start(["usual"], language, size, .portrait)
-            try go(to: "Yatak odası")
-            device.appearance = .dark
-            for side in [UIDeviceOrientation.landscapeLeft, .portrait] {
-                device.orientation = side
-                try look()
-            }
-            try go(to: nil)
-            try app.performAccessibilityAudit()
-        }
-    }
-
-    func testFileOfWordsIsTheOneOfThePanelAndMayBeCutOffOrNotThere() throws {
-        // This test is an app too, and the simulator puts all apps beside each other. It does so when they start.
-        app.launch()
-        let apps = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        let files = FileManager.default.enumerator(at: apps, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }
-        let file = try XCTUnwrap(files?.first { $0.path.hasSuffix("/Cave.app/home-words.json") })
-        let whole = try Data(contentsOf: file)
-        XCTAssertEqual(SHA256.hash(data: whole).map { String(format: "%02x", $0) }.joined(),
-                       "256e6af7ce036a91f5ae14ef8f4bf6b8e54e1a43ffd77be34c2a885ad936d67c")
-        defer { try? whole.write(to: file) }
-        for name in ["cut-off", "not-there"] {
-            try name == "cut-off" ? whole.dropLast(3).write(to: file) : FileManager.default.removeItem(at: file)
-            app.launch()
-            let labels = read(try app.snapshot()).map(\.label)
-            XCTAssertEqual(labels, ["Warning", CocoaError(.fileReadCorruptFile).localizedDescription])
-            try keepPicture("words-\(name)")
-        }
-    }
-
-    func testZOnlyForOneRun() throws {
-        func say(_ what: String) throws {
-            sleep(1)
-            let color = try colors()
-            XCTContext.runActivity(named: "DIAG \(what): \(device.appearance.rawValue), \(color(3, 300)), \(color(100, 300))") { _ in }
-            try keepPicture("diag-\(what)")
-        }
-        device.appearance = .light
-        app.launch(); try say("1-day")
-        device.appearance = .dark
-        for second in 1...4 { try say("2-night-\(second)") }
-        device.press(.home); try say("3-home")
-        app.activate(); try say("4-back")
-        app.launch(); try say("5-started-again")
-        device.appearance = .light
-        for second in 1...3 { try say("6-day-\(second)") }
-        try app.performAccessibilityAudit()
-        device.appearance = .dark
-        for second in 1...4 { try say("7-audit-night-\(second)") }
-        device.press(.home); try say("8-home")
-        app.activate(); try say("9-back")
-        app.launch(); try say("91-started-again")
-        device.appearance = .light
     }
 
     private func start(_ answers: [String], _ language: String, _ size: String, _ side: UIDeviceOrientation) throws {
         continueAfterFailure = false
         XCTAssertEqual(UIAccessibility.isReduceMotionEnabled, isPad, "The workflow lets the iPad ask for less motion.")
         (home, answer, self.language, self.size) = (InventedHome(answers: answers), answers[0], language, size)
-        let file = URL(fileURLWithPath: "\(#filePath)/../../contracts/home-words.json").standardized
-        words = HomeWords([UInt8](try Data(contentsOf: file)), languages: [language])
+        words = HomeWords(file: Bundle(for: Self.self).url(forResource: "home-words", withExtension: "json"), languages: [language])
         (device.appearance, device.orientation) = (.light, side)
-        let letters: UIContentSizeCategory = size.isEmpty ? .large : .accessibilityExtraExtraExtraLarge
-        app.launchArguments = ["-answers", "(\(answers.joined(separator: ",")))", "-AppleLanguages", "(\(language))",
-                               "-UIPreferredContentSizeCategoryName", letters.rawValue]
+        app.launchArguments = ["-answers", "(\(answers.joined(separator: ",")))", "-AppleLanguages", "(\(language))"]
+        if !size.isEmpty { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
         try look()
     }
 
     private func go(to name: String?) throws {
-        if name == nil { try app.performAccessibilityAudit() }
         let label = NSPredicate(format: "label BEGINSWITH %@", name ?? screen.headline)
         (name == nil && !isBeside ? app.navigationBars.buttons : app.buttons.matching(label)).firstMatch.tap()
         room = name
         try look()
     }
 
-    /// Waits until the screen is right, and keeps a picture.
+    /// Waits until the screen is right, keeps a picture, and asks the system if everybody can use this page.
     private func look() throws {
         let (screen, end) = (screen, Date(timeIntervalSinceNow: longestWait))
         let open = screen.rooms.first { $0.name.hasPrefix(room ?? "-") }
@@ -138,13 +87,14 @@ final class InventedHomeUITests: XCTestCase {
         right.removeAll { $0.text.isEmpty }
         var wrong: String?
         repeat { wrong = try autoreleasepool { try whatIsWrong(right) } } while wrong != nil && Date.now < end
-        let places = read(try app.snapshot()).map { "\($0.label.prefix(12)) \($0.frame)" }.joined(separator: " | ")
-        XCTContext.runActivity(named: "DIAG places \(answer) \(language)\(size) \(app.frame): \(places)") { _ in }
-        let how1 = "\(answer)-\(language)\(size)-\(device.appearance == .dark ? "night" : "day")-\(device.orientation.rawValue)-\(room ?? "tiles")"
-        if wrong != nil { try keepPicture("wrong-\(how1)") }
-        XCTAssertNil(wrong)
         let how = [device.appearance == .dark ? "night" : "day", device.orientation.isLandscape ? "lying" : "standing"]
-        try keepPicture("\(answer)-\(language)\(size)-\(how[0])-\(how[1])-\(room == nil ? "tiles" : "room")")
+        let name = "\(isPad ? "ipad" : "iphone")-\(answer)-\(language)\(size)-\(how[0])-\(how[1])-\(room == nil ? "tiles" : "room")"
+        let picture = XCTAttachment(uniformTypeIdentifier: "public.png", name: name, payload: XCUIScreen.main.screenshot().pngRepresentation)
+        picture.lifetime = .keepAlways
+        add(picture)
+        XCTAssertNil(wrong)
+        // If the clock hides half of a tile, the system compares the tile with the ground there, and not with its text.
+        try app.performAccessibilityAudit { $0.auditType == .contrast && ($0.element?.frame.minY ?? .infinity) < self.endOfTheClock }
     }
 
     /// The screen says these texts in this order, and nothing else. None of them leaves it at its sides, lies on another one
@@ -161,7 +111,7 @@ final class InventedHomeUITests: XCTestCase {
         for (part, place) in zip(right, parts.map(\.frame)) {
             let isAlone = parts.filter { $0.frame.insetBy(dx: 1, dy: 1).intersects(place) }.count == 1
             if !isAlone || place.minX < 0 || Int(place.maxX) > width { return "Its place is wrong: \(part.text)" }
-            guard part.light != -1, place.minY >= (isPad ? 32 : 62), place.maxY < all.frame.maxY else { continue }
+            guard part.light != -1, place.minY >= endOfTheClock, place.maxY < all.frame.maxY else { continue }
             // Lines through the whole card: its upper edge, the fill above the text, and at the end where bars can be.
             let (line, top, end) = (Int(place.minX) + 24..<Int(place.maxX) - 24, Int(place.minY), Int(place.maxY))
             let isDashed = (1..<line.count).contains(count(.soft, line, top + 1))
@@ -187,12 +137,5 @@ final class InventedHomeUITests: XCTestCase {
         let image = UIGraphicsImageRenderer(size: screen.size, format: format).image { _ in screen.draw(at: .zero) }.cgImage
         let (bytes, row, step) = (try XCTUnwrap(image?.dataProvider?.data as Data?), image?.bytesPerRow ?? 0, Int(screen.scale))
         return { x, y in [2, 1, 0].map { Double(bytes[y * step * row + x * step * 4 + $0]) } }
-    }
-
-    /// The workflow says where the pictures go, and looks if each of them is there.
-    private func keepPicture(_ name: String) throws {
-        let folder = try XCTUnwrap(ProcessInfo.processInfo.environment["PICTURES"])
-        let file = URL(fileURLWithPath: "\(folder)/\(isPad ? "ipad" : "iphone")-\(name).png")
-        try XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
     }
 }

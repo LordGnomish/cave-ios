@@ -1,3 +1,5 @@
+import Foundation
+
 /// An invented home, like the one of the panel. It goes the way of a real answer: bytes in, and out comes what may be shown.
 struct InventedHome {
     /// What has no name is new, and the names do not know it yet. The values are written as in contracts/home-2.md.
@@ -77,5 +79,12 @@ struct InventedHome {
         let known = languages.map { $0.prefix(while: \.isLetter) }.first { ["tr", "en"].contains($0) }
         return known == "tr" ? "Bu uydurma bir ev. Burada gördüğün hiçbir şey gerçek değil."
             : "This is an invented home. Nothing that you see here is real."
+    }
+}
+
+extension HomeWords {
+    /// The app hands in the file of its bundle, and a test another one. Nil if it is not there or cut off.
+    init?(file: URL?, languages: [String]) {
+        self.init(file.flatMap { try? [UInt8](Data(contentsOf: $0)) } ?? [], languages: languages)
     }
 }
