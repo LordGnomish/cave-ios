@@ -1,6 +1,6 @@
 // Asks the home: always with GET, over https, and only the one whose address was handed in. It does what src/lib/askHome.ts
-// of cave-portal does in the panel. But no browser helps the app: the session is handed in, and nothing else goes along.
-// And the open line is a request like the others, so its head can be a no.
+// of cave-portal does in the panel. But no browser helps the app: the session is handed in, Origin is written here, and
+// nothing else goes along. And the open line is a request like the others, so its head can be a no.
 
 import Foundation
 #if canImport(FoundationNetworking)
@@ -23,13 +23,14 @@ enum HomePiece: Equatable { case head(status: Int, type: String?), bytes([UInt8]
     typealias Hears = (_ answer: HomeAnswer, _ isWhole: Bool) -> Void
     let room: String?
     let tools: any HomeTools
-    private let home: URL
+    private let home: URL // https, the host, and the port if it is not 443. Nothing else of the address is used
     private let session: String
 
     /// One for each session, and for one room, or without a room for the whole home. The session is the text of the header
-    /// Cookie. Nil if the address has more or less than https, a host and a port, or if this is not the id of a room.
+    /// Cookie. Nil if the address has no https or no host, or a name in front of it, or if this is not the id of a room.
     init?(home: URL, room: String?, session: String, tools: any HomeTools) {
-        guard home.absoluteString.wholeMatch(of: #/https://[^/?#@]+/?/#) != nil else { return nil }
+        let parts = home.absoluteString.lowercased().wholeMatch(of: #/(https://[^/?#@:][^/?#@]*?)(:443|:)?([/?#].*)?/#)
+        guard let parts, let home = URL(string: String(parts.1)) else { return nil }
         if let room, room.wholeMatch(of: #/[a-z0-9][a-z0-9._-]{0,63}/#) == nil { return nil }
         (self.home, self.room, self.session, self.tools) = (home, room, session, tools)
     }
@@ -62,6 +63,7 @@ enum HomePiece: Equatable { case head(status: Int, type: String?), bytes([UInt8]
         var request = URLRequest(url: address, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpShouldHandleCookies = false
         request.setValue(session, forHTTPHeaderField: "Cookie")
+        request.setValue(home.absoluteString, forHTTPHeaderField: "Origin") // the home answers only its own page and app
         return request
     }
 }

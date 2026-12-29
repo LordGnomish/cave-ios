@@ -16,9 +16,9 @@ import XCTest
     var words: [String] = []
     private(set) var watch: HomeWatch!
 
-    init(_ answers: [String: String] = ["values": lamp, "names": kitchen], then: [String: String]? = nil) {
+    init(_ answers: [String: String] = ["values": lamp, "names": kitchen], then: [String: String]? = nil, at: String = "https://home.test") {
         self.answers = answers.merging(["changes": "200"]) { $1 }
-        let ask = HomeAsk(home: URL(string: "https://home.test")!, room: "room-1", session: "session=invented", tools: self)!
+        let ask = HomeAsk(home: URL(string: at)!, room: "room-1", session: "session=invented", tools: self)!
         watch = HomeWatch(site: "site-1", ask: ask) { [unowned self] shown, names in
             let lamp = shown.things.first.map { "\($0.standing) \($0.values["on"] == .bool(true) ? "on" : "off")" }
             seen.append([shown.state.rawValue, lamp, names?.rooms.first?.name].compactMap { $0 }.joined(separator: " "))

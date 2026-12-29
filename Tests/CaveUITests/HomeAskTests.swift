@@ -2,17 +2,19 @@ import XCTest
 @testable import CaveUI
 
 @MainActor final class HomeAskTests: XCTestCase {
-    func testEveryQuestionGoesToTheHomeWithTheSessionAndNothingElse() async {
+    func testEveryQuestionGoesToTheHomeWithItsAddressAsOriginAndTheSessionAndNothingElse() async {
         let right = ["values?ask=the-word-of-the-question-0&room=room-1", "names?ask=the-word-of-the-question-1", "changes"]
-        let requests = TestHome().questions.map(\.request)
-        XCTAssertEqual(requests.map { "\($0.httpMethod!) \($0.url!)" }, right.map { "GET https://home.test/api/home/v2/\($0)" })
-        for request in requests {
-            XCTAssertEqual(request.allHTTPHeaderFields, ["Cookie": "session=invented"])
-            XCTAssertEqual("\(request.httpShouldHandleCookies) \(request.cachePolicy.rawValue)", "false 1") // no other cookies, no cache
+        for (address, port) in ["https://home.test:443/": "", "https://HOME.test:/x?y": "", "https://home.test:8443": ":8443"] {
+            let requests = TestHome(at: address).questions.map(\.request)
+            XCTAssertEqual(requests.map { "\($0.httpMethod!) \($0.url!)" }, right.map { "GET https://home.test\(port)/api/home/v2/\($0)" })
+            for request in requests {
+                XCTAssertEqual(request.allHTTPHeaderFields, ["Cookie": "session=invented", "Origin": "https://home.test" + port])
+                XCTAssertEqual("\(request.httpShouldHandleCookies) \(request.cachePolicy.rawValue)", "false 1") // no other cookies, no cache
+            }
         }
     }
     func testAnAddressWithoutHTTPSOrWithoutAHostIsNeverAsked() async {
-        let wrong = [("http://a.test", nil), ("https://a.test/x", nil), ("https://me:key@a.test", nil), ("https://a.test", "a/b")]
+        let wrong = [("http://a.test", nil), ("https:///x", nil), ("https://me:key@a.test", nil), ("https://a.test", "a/b")]
         XCTAssertTrue(wrong.allSatisfy { HomeAsk(home: URL(string: $0)!, room: $1, session: "", tools: TestHome()) == nil })
     }
     func testARedirectToAnotherAddressAndOneToTheSameAddressOverHTTPAreNotFollowed() async {
