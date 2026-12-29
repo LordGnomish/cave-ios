@@ -44,6 +44,9 @@ struct HomeScreen {
         // After a no, nothing of the home may be seen any more, whatever was handed in.
         let isOver = state == .signedOut || state == .notAllowed
         let names = isOver ? nil : names
+        // When the home is not good, every thing counts as old, whatever it says of itself.
+        var shown = shown
+        if state != .good { for place in shown.things.indices { shown.things[place].standing = .old } }
         let things: [NamedThing] = isOver ? [] : shown.things.map { ($0, names?.called($0)?.name) }
 
         let rooms = (names?.rooms ?? []).map { room in
