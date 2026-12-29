@@ -6,21 +6,44 @@ struct HomeView: View {
     /// Says that this home is invented. A real one says nothing here.
     let invented: String?
 
-    /// So wide is a tile at least. It grows with the letters.
-    @ScaledMetric private var least = 132.0
+    /// The room that is open. The group without a name has no id, and no id begins with a dash.
+    @State private var openID: String?
+    // These grow with the letters: the least width of a tile, the width of a room beside the tiles, and of a small bar.
+    @ScaledMetric private var tileWidth = 132.0
+    @ScaledMetric private var roomWidth = 384.0
+    @ScaledMetric private var barWidth = 9.0
+
+    private var open: HomeScreen.Room? { screen.rooms.first { ($0.id ?? "-") == openID } }
+    private var nameOfTheWayBack: String { screen.headline.isEmpty ? screen.notice?.title ?? "" : screen.headline }
 
     var body: some View {
         GeometryReader { space in
-            page {
-                if let invented { Text(invented).card(light: 0) }
-                header
-                notice
-                tiles(in: space.size.width)
+            // On a wide screen the open room stands beside the tiles. On all others it is a page of its own.
+            let isWide = space.size.width >= 896
+            let beside = isWide && open != nil ? min(roomWidth, space.size.width / 2) : 0
+            HStack(spacing: 0) {
+                NavigationStack {
+                    page {
+                        top(hasHeadline: true)
+                        tiles(in: space.size.width - beside)
+                    }
+                    .navigationTitle(nameOfTheWayBack)
+                    .toolbar(.hidden, for: .automatic)
+                    .navigationDestination(item: isWide ? .constant(nil) : $openID) { _ in
+                        page {
+                            top(hasHeadline: false)
+                            room(hasArrow: false)
+                        }
+                    }
+                }
+                if beside > 0 { page { room(hasArrow: true) }.frame(width: beside) }
             }
         }
-        .font(.subheadline.weight(.semibold))
-        .fontDesign(.rounded)
-        .foregroundStyle(HomeColor.ink)
+        // A room that went away stays closed, also when it comes back one day.
+        .onChange(of: open == nil) { if open == nil { openID = nil } }
+        .onChange(of: screen.notice?.title) {
+            if let notice = screen.notice { AccessibilityNotification.Announcement(notice.title + "\n" + notice.sentence).post() }
+        }
     }
 
     private func page(@ViewBuilder _ parts: () -> some View) -> some View {
@@ -29,101 +52,103 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .scenePadding()
         }
+        .font(.subheadline.weight(.semibold))
+        .fontDesign(.rounded)
         .background(HomeColor.ground)
     }
 
-    @ViewBuilder private var header: some View {
-        if !screen.headline.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(screen.headline).font(.largeTitle.weight(.heavy)).accessibilityAddTraits(.isHeader)
-                Text(screen.underline).font(.callout.weight(.semibold)).foregroundStyle(HomeColor.soft)
-            }
-        }
+    @ViewBuilder private func top(hasHeadline: Bool) -> some View {
+        if let invented { card(nil, invented, light: 0) {} }
+        if hasHeadline, !screen.headline.isEmpty { heading(screen.headline, screen.underline) }
+        if let notice = screen.notice { card(notice.title, notice.sentence, light: nil) {} }
     }
 
-    @ViewBuilder private var notice: some View {
-        if let notice = screen.notice {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(notice.title).font(.headline.weight(.heavy)).foregroundStyle(HomeColor.ink)
-                Text(notice.sentence)
-            }
-            .card(light: nil)
-            .accessibilityElement(children: .combine)
+    private func heading(_ large: String, _ quiet: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(large).font(.largeTitle.weight(.heavy)).foregroundStyle(HomeColor.ink).accessibilityAddTraits(.isHeader)
+            Text(quiet).font(.callout.weight(.semibold)).foregroundStyle(HomeColor.soft)
         }
     }
 
     /// As many tiles beside each other as fit, but at most three. The tiles of one row are equally high.
     private func tiles(in width: CGFloat) -> some View {
-        let columns = min(3, max(1, Int(width / (least + 12))))
+        let columns = min(3, max(1, Int(width / (tileWidth + 12))))
         return VStack(spacing: 12) {
             ForEach(Array(stride(from: 0, to: screen.rooms.count, by: columns)), id: \.self) { first in
                 HStack(spacing: 12) {
                     ForEach(first..<first + columns, id: \.self) { place in
-                        if place < screen.rooms.count {
-                            RoomTile(room: screen.rooms[place], isLost: screen.notice != nil)
-                        } else {
-                            Color.clear
-                        }
+                        if place < screen.rooms.count { tile(screen.rooms[place]) } else { Color.clear }
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
-}
 
-private struct RoomTile: View {
-    let room: HomeScreen.Room
-    let isLost: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(room.name).font(.headline.weight(.heavy))
-            Text(room.sentence)
-            if let air = room.air { Text(air) }
-            Spacer(minLength: 12)
-            Bars(lamps: room.lamps)
+    private func tile(_ room: HomeScreen.Room) -> some View {
+        Button { openID = room.id ?? "-" } label: {
+            card(room.name, room.sentence, light: screen.light(of: room)) {
+                if let air = room.air { Text(air) }
+                Spacer(minLength: 12)
+                bars(room.things.filter { $0.kind == .lamp })
+            }
+            .frame(minHeight: 158)
         }
-        .frame(minHeight: 126)
-        .card(light: room.light(isLost: isLost))
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
     }
-}
 
-/// A small bar for each lamp, as high as it is bright. What is off is a dot, and what is not sure is a dotted ring.
-private struct Bars: View {
-    let lamps: [HomeScreen.Row]
-    @ScaledMetric private var width = 9.0
-
-    var body: some View {
-        let column = GridItem(.adaptive(minimum: width, maximum: width), spacing: 5, alignment: .bottom)
-        LazyVGrid(columns: [column], alignment: .leading, spacing: 5) {
+    /// A small bar for each lamp, as high as it is bright. What is off is a dot, and what is not sure is a dotted ring.
+    private func bars(_ lamps: [HomeScreen.Row]) -> some View {
+        let column = GridItem(.adaptive(minimum: barWidth, maximum: barWidth), spacing: 5, alignment: .bottom)
+        return LazyVGrid(columns: [column], alignment: .leading, spacing: 5) {
             ForEach(lamps, id: \.id) { lamp in
-                bar(lamp.light).frame(width: width, height: width * (1 + Double(lamp.light ?? 0) / 36))
+                if let light = screen.light(of: lamp) {
+                    Capsule().fill(light > 0 ? HomeColor.bar : .ink).opacity(light > 0 ? 1 : 0.35)
+                        .frame(width: barWidth, height: barWidth * (1 + Double(light) / 36))
+                } else {
+                    Capsule().strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 1.5]))
+                        .frame(width: barWidth, height: barWidth)
+                }
             }
         }
     }
 
-    @ViewBuilder private func bar(_ light: Int?) -> some View {
-        switch light {
-        case nil: Capsule().strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 1.5]))
-        case 0?: Capsule().fill(HomeColor.ink.opacity(0.35))
-        default: Capsule().fill(HomeColor.bar)
+    /// Its name, its air, and a row for each thing. Beside the tiles it has an arrow that closes it, as in the panel.
+    @ViewBuilder private func room(hasArrow: Bool) -> some View {
+        if let open {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if hasArrow {
+                    Button { openID = nil } label: { Image(systemName: "chevron.backward").font(.title2.weight(.semibold)) }
+                        .buttonStyle(.plain).accessibilityLabel(nameOfTheWayBack)
+                }
+                heading(open.name, open.air ?? open.sentence)
+            }
+            VStack(spacing: 12) {
+                ForEach(open.things, id: \.id) { thing in
+                    let light = screen.light(of: thing)
+                    card(thing.name, thing.sentence, light: light) {
+                        GeometryReader { Capsule().fill(HomeColor.lamp).frame(width: $0.size.width * Double(light ?? 0) / 100) }
+                            .frame(height: 5).padding(.top, 4)
+                    }
+                }
+            }
         }
     }
-}
 
-private extension View {
-    /// A card as in the panel. What is not sure has a dashed frame. Nobody has to know a color to see that.
-    func card(light: Int?) -> some View {
+    /// What is not sure has a dashed frame. Nobody has to know a color to see that.
+    private func card(_ name: String?, _ text: String, light: Int?, @ViewBuilder _ more: () -> some View) -> some View {
         let shape = RoundedRectangle(cornerRadius: 24)
         let colors = HomeColor.card(light: light)
-        return padding(16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .foregroundStyle(colors.text)
-            .background(colors.behind, in: shape)
-            .overlay {
-                if light == nil { shape.strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 2, dash: [6, 4])) }
-            }
+        return VStack(alignment: .leading, spacing: 2) {
+            if let name { Text(name).font(.title3.weight(.heavy)) }
+            Text(text)
+            more()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .foregroundStyle(colors.text)
+        .background(colors.behind, in: shape)
+        .overlay { if light == nil { shape.strokeBorder(HomeColor.soft, style: StrokeStyle(lineWidth: 2, dash: [6, 4])) } }
+        .accessibilityElement(children: .combine)
     }
 }

@@ -11,8 +11,8 @@ struct HomeColor {
     /// The small bars lie on a warm tile. By day they are darker, so that one can see them there.
     static let bar = HomeColor(day: [0xB8, 0x6F, 0x0C], night: [0xFF, 0xC5, 0x6B])
 
-    /// The text on a card, and what lies behind it. The brighter the light, the warmer the card. What is off is not warm.
-    /// Without a light nobody knows how it is. Then the ink is softer, and the ground is seen through the card.
+    /// The text on a card, and what lies behind it. The brighter the light, the warmer the card. Without a light nobody
+    /// knows how it is. Then the ink is softer, and one sees the ground.
     static func card(light: Int?) -> (text: HomeColor, behind: HomeColor) {
         guard let light else { return (soft, ground) }
         let share = light > 0 ? 0.14 + 0.003 * Double(light) : 0
@@ -21,18 +21,16 @@ struct HomeColor {
     }
 }
 
-extension HomeScreen.Row {
-    /// The light that is drawn. Nil if nobody knows it for sure.
-    var light: Int? { sure ? level : nil }
-}
+/// Whoever draws a light asks here, and never looks into a lamp by himself.
+extension HomeScreen {
+    /// Nil if nobody knows it for sure. While there is a notice that is so for all things, whatever they say.
+    func light(of thing: Row) -> Int? { notice == nil && thing.sure ? thing.level : nil }
 
-extension HomeScreen.Room {
-    var lamps: [HomeScreen.Row] { things.filter { $0.kind == .lamp } }
-
-    /// The light of its tile, as in the panel. One lamp that is sure is enough. In a room without lamps the air has to do.
-    func light(isLost: Bool) -> Int? {
-        let isSure = !isLost && (lamps.isEmpty ? air != nil : lamps.contains(where: \.sure))
-        return isSure ? brightness : nil
+    /// The light of a tile, as in the panel. One lamp that is sure is enough. In a room without lamps the air has to do.
+    func light(of room: Room) -> Int? {
+        let lamps = room.things.filter { $0.kind == .lamp }
+        let isSure = lamps.isEmpty ? notice == nil && room.air != nil : lamps.contains { light(of: $0) != nil }
+        return isSure ? room.brightness : nil
     }
 }
 
@@ -40,7 +38,6 @@ extension HomeScreen.Room {
 import SwiftUI
 
 extension HomeColor: ShapeStyle {
-    /// Day and night follow the device.
     func resolve(in environment: EnvironmentValues) -> Color {
         let parts = (environment.colorScheme == .dark ? night : day).map { $0 / 255 }
         return Color(red: parts[0], green: parts[1], blue: parts[2])
