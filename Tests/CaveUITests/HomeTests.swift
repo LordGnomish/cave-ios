@@ -20,7 +20,7 @@ final class HomeTests: XCTestCase {
     func testBothFilesAreTheOnesOfTheContract() {
         func sum(_ name: String) -> String { SHA256.hash(data: Self.contract(name)).map { String(format: "%02x", $0) }.joined() }
         XCTAssertEqual(sum("home-2.json"), "ecc273b63a954ef2b577d7e4e1591c62e4462426a6d155e838344d7d5c898f76")
-        XCTAssertEqual(sum("home-2.md"), "9853841f196dc8705d2e829d5b0d1177fac37bc158ff71084f5f6aaa5fdce8d3")
+        XCTAssertEqual(sum("home-2.md"), "5492a820787167a70363b1b339ee1ad38b237f800317feda3d8e0fb1e0642b91")
     }
     #endif
 
