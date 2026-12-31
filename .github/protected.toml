@@ -3,5 +3,6 @@
 files = [
     ".github/workflows/research-ios.yml",
     ".github/workflows/security-evidence.yml",
+    "contracts/reference.py",
     "scripts/security_gate.py",
 ]
